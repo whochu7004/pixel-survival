@@ -54,7 +54,7 @@ function storyScale(e){if(e.owner||e.type==="lantern")return;const n=Math.min(50
  const hm=1+n*STORY_DIFF.hpLin+n*n*STORY_DIFF.hpQuad,dm=1+n*STORY_DIFF.dmg;let el=1,ed=1;
  if(!e.elite&&state.night>=STORY_DIFF.eliteFrom&&Math.random()<Math.min(STORY_DIFF.eliteMax,(state.night-STORY_DIFF.eliteFrom+1)*STORY_DIFF.elitePer)){e.elite=true;el=3;ed=1.5;e.r=(e.r||10)*1.3}
  e.hp*=hm*el;e.maxHp*=hm*el;if(e.damage)e.damage=Math.round(e.damage*dm*ed);if(e.shot)e.shot*=dm*ed}
-function easyScale(){const U=upT();for(const e of state.enemies)if(!e.ez){e.ez=1;e.xb=e.maxHp/(e.hpMul||1);if(state.mode!=="tower"&&!state.rush&&!e.mkid)storyScale(e);const m=e.boss?U.bossHp:U.hp;e.hp*=m;e.maxHp=(e.maxHp||e.hp/m)*m;if(e.speed)e.speed*=U.spd;if(dailyRun)dailyMod(e);if(state.endless&&state.night>50&&!e.boss)endlessMod(e)}}
+function easyScale(){const U=upT();for(const e of state.enemies)if(!e.ez){e.ez=1;e.xb=e.maxHp/(e.hpMul||1);if(state.mode!=="tower"&&!state.rush&&!e.mkid)storyScale(e);if(state.rush&&e.boss){e.hp*=RUSH.bossHp;e.maxHp*=RUSH.bossHp}const m=e.boss?U.bossHp:U.hp;e.hp*=m;e.maxHp=(e.maxHp||e.hp/m)*m;if(e.speed)e.speed*=U.spd;if(dailyRun)dailyMod(e);if(state.endless&&state.night>50&&!e.boss)endlessMod(e)}}
 const HARD={hp:.7,atk:.75,dmgTaken:1.25,spd:.95,rate:1.1,pick:.8,xp:.7,heal:.5}; // 최대 체력 · 공격력 · 받는 피해 · 이동 속도 · 공격 간격 · 흡수 범위 · 경험치 · 회복량 (배율) + 캐릭터 패시브 비활성화
 const dbg={on:false,god:false,nomob:false};
 /* ===== 모바일 터치 조작 (가상 조이스틱) ===== */
@@ -4126,7 +4126,7 @@ const LIST=[
  weapon:{name:"번개 사슬",nameEn:"Chain Lightning",text:"가까운 적에게 번개를 내리치면 근처 적에게 차례로 튕겨 가요 (튕길 때마다 피해가 조금씩 줄어요).",textEn:"Strikes the nearest foe with lightning that bounces to nearby foes (a little weaker each bounce)."},
  ability:{name:"비구름",nameEn:"Rain Cloud",text:"7초마다 비구름을 불러요. 비 안의 적은 느려지고 계속 피해를 입고, 청룡은 체력을 회복해요.",textEn:"Summons a rain cloud every 7 seconds. Foes inside are slowed and take damage over time, while Cheongryong heals."},
  passive:{name:"여의주",nameEn:"Dragon Pearl",text:"공격할 때마다 여의주가 차오르고, 8번째 공격은 천둥이 돼요: 피해 ×1.6 · 3번 더 튕기고 · 맞은 적을 잠깐 멈춰요.",textEn:"Each attack charges the pearl; every 8th attack becomes thunder: damage ×1.6, 3 extra bounces, and briefly stuns foes hit."},
- stats:{hp:110,spd:168,atk:.95,rate:.8,pick:56,guard:1},applyAtk:true,
+ stats:{hp:115,spd:168,atk:1.05,rate:.8,pick:56,guard:1},applyAtk:true,
  img:()=>{if(!SP.cheongCard){const c=document.createElement("canvas");c.width=84;c.height=60;const g=c.getContext("2d");g.translate(42,36);cheongTail(g,.35,false);g.drawImage(SP.cheongA.n,-16,-24);cheongExtras(g,.35,false,null);SP.cheongCard=c.toDataURL()}return SP.cheongCard}},
 {id:"hwangryong",name:"황룡",nameEn:"Hwangryong",kind:"중앙의 신수 · 사신의 왕",kindEn:"Guardian of the Center · King of the Four",price:60,lock:"evo4",
  desc:"사방의 사신을 거느리고 한가운데를 다스리는 황금빛 용. 땅을 일으키고 사신의 힘을 빌려 싸워요.",descEn:"The golden dragon that rules the center and leads the four guardians. Raises the earth and fights with the guardians' borrowed power.",
@@ -5307,9 +5307,10 @@ const tutorial=(()=>{const KEY="ps_tut_v1";let done=false;try{done=localStorage.
 /* ================= ⚔ 보스 러시 =================
    보스만 차례로 나와요. 스토리를 한 번 클리어하면 열려요. 일반 몹은 나오지 않아요(보스가 부르는 졸개는 나와요).
    order: 나오는 순서 (숫자 = 스토리 보스 1 재의 왕 · 2 서리 박쥐 군주 · 3 얼음 바위 수호자 · 4 그믐달 올빼미 · 5 식음의 그림자)
-   startPicks: 시작할 때 고르는 강화 수 · picks: 보스를 잡을 때마다 고르는 강화 수 · heal: 보스를 잡으면 회복(최대 체력 비율) · gap: 다음 보스까지 쉬는 시간(초) */
-const RUSH={order:[1,2,3,"mapboss",4,"witch",5],startPicks:6,picks:4,heal:.3,gap:4,coin:1};
-function rushInit(){state.rushI=0;state.rushT=2.5;state.rushPicks=RUSH.startPicks;state.rushActive=false;state.banner={text:"⚔ "+tx("보스 러시 · 먼저 강화를 골라요!","Boss Rush · Pick your upgrades first!"),t:2.6};
+   startPicks: 시작할 때 고르는 강화 수 · picks: 보스를 잡을 때마다 고르는 강화 수 · heal: 보스를 잡으면 회복(최대 체력 비율) · gap: 다음 보스까지 쉬는 시간(초)
+   bossHp: 보스 체력 배율 · dmgIn: 받는 피해 배율 (보스 러시는 레벨업 없이 강화 카드로만 강해져서 스토리보다 조금 약하게) */
+const RUSH={order:[1,2,"mapboss",3,4,"witch",5],startPicks:7,picks:5,heal:.5,gap:5,bossHp:.9,dmgIn:.85,coin:1};
+function rushInit(){if(state.p)state.p.dmgInMul=(state.p.dmgInMul||1)*RUSH.dmgIn;state.rushI=0;state.rushT=2.5;state.rushPicks=RUSH.startPicks;state.rushActive=false;state.banner={text:"⚔ "+tx("보스 러시 · 먼저 강화를 골라요!","Boss Rush · Pick your upgrades first!"),t:2.6};
  for(const a of state.altars||[])a.spent=true;state.chests=[]}
 const rushBtn=(()=>{const b=document.createElement("button");b.id="rushButton";b.type="button";b.className="menu-btn";
  {const en=$("endlessButton");if(en&&en.parentNode)en.parentNode.insertBefore(b,en.nextSibling)}
