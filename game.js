@@ -76,7 +76,7 @@ base.classList.remove("idle");base.style.left=ox+"px";base.style.top=oy+"px";mov
 zone.addEventListener("pointermove",e=>{if(e.pointerId===pid)move(e)});
 for(const t of ["pointerup","pointercancel","lostpointercapture"])zone.addEventListener(t,e=>{if(e.pointerId===pid)release()});
 })();
-const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
+const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
 const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(_){}};
 const MAP_THEMES=["forest","burnt","frozen","canyon","blossom","palace","cloud","pond"];
 const themeOf=()=>dailyRun&&dailyRun.map?dailyRun.map:MAP_THEMES.includes(settings.mapTheme)?settings.mapTheme:"forest";
@@ -760,6 +760,11 @@ function drawDmgNums(){const L=state.dn;if(!L||!L.length||!settings.dmgNums)retu
   ctx.globalAlpha=age>DMG_NUM.life*.55?Math.max(0,1-(age-DMG_NUM.life*.55)/(DMG_NUM.life*.45)):1;ctx.font="bold "+(big?14:11)+"px monospace";const txt=fmtDmg(o.v),x=Math.round(o.x);
   ctx.fillStyle="#1a0806";ctx.fillText(txt,x+1,y+1);ctx.fillText(txt,x-1,y);ctx.fillStyle=o.crit?"#ffd54a":o.boss?"#ffb07a":"#fff6e0";ctx.fillText(txt,x,y)}
  ctx.restore();ctx.globalAlpha=1}
+/* ===== 진동 (휴대폰 · 게임패드) · FPS 표시 ===== */
+let buzzT=0;function buzz(ms){if(!settings.vibrate)return;const now=performance.now();if(now-buzzT<220)return;buzzT=now;try{if(navigator.vibrate)navigator.vibrate(ms)}catch(_){}
+ try{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected&&g.vibrationActuator);if(gp)gp.vibrationActuator.playEffect("dual-rumble",{duration:ms*2,strongMagnitude:.4,weakMagnitude:.6})}catch(_){}}
+const fpsS={n:0,t:0,v:0};function fpsTick(){const now=performance.now();fpsS.n++;if(now-fpsS.t>=500){fpsS.v=Math.round(fpsS.n*1000/(now-fpsS.t||1));fpsS.n=0;fpsS.t=now}}
+function drawFps(){if(!settings.fps)return;const v=fpsS.v;ctx.font="bold 11px monospace";ctx.textAlign="left";ctx.fillStyle="#0b1510cc";ctx.fillRect(12,68,64,16);ctx.fillStyle=v>=50?"#8fe39a":v>=30?"#ffd54a":"#ff8a7a";ctx.fillText(v+" FPS",17,80)}
 function zig(x1,y1,x2,y2,n,j){const pts=[{x:x1,y:y1}];for(let i=1;i<n;i++){const t=i/n;pts.push({x:x1+(x2-x1)*t+rand(-j,j),y:y1+(y2-y1)*t+rand(-j,j)})}pts.push({x:x2,y:y2});return pts}
 const SPORE_PAL={fire:["#ff8a2a","#c0301a","#ffb04a","#ffe08a"],ice:["#8da2ff","#3a4a9a","#a8baff","#e0e8ff"],dark:["#b27be0","#7b3fb8","#c08cf0","#ead3ff"]};
 const METEOR_FALL=.45;
@@ -1592,7 +1597,7 @@ function counterWave(p){if(state.time-(p.cwT==null?-9:p.cwT)<.3)return;p.cwT=sta
 function installHp(p){let hv=p.hp;Object.defineProperty(p,"hp",{configurable:true,enumerable:true,get(){return hv},set(v){
  if(state&&state.p===p&&!state.dead){if(v<hv-.001&&p.dmgInMul&&p.dmgInMul!==1)v=hv-(hv-v)*p.dmgInMul;if(v<hv-.001&&p.stance)v=hv-(hv-v)*(1-SKN.h_stance.red);if(v<hv-.001&&p.charId==="qilin"&&!(p.mandT>0))p.karma=Math.min(p.maxHp*QILIN.karma.cap,(p.karma||0)+(hv-v));if(v<hv-.001&&p.charId==="qilin"&&p.holy>0){const a=Math.min(p.holy,hv-v);p.holy-=a;v+=a;if(state.rs)state.rs.blocked+=0;if(v>=hv-.001){burst(p.x,p.y-8,"#fff6c0",4);return}}if(v<hv-.001&&p.charId==="hwangryong"&&p.gscale>0&&!p.noPassive){p.gscale=0;p.gscaleT=0;if(state.rs)state.rs.blocked++;hwQuake(p);hud();return}if(v<hv-.001&&p.charId==="hyunmu"){if(p.bar>0){p.bar--;p.barT=0;if(state.rs)state.rs.blocked++;barrierBreak(p);return}if(!p.noCounter)counterWave(p)}
   else if(v>hv&&hv>0&&p.healMul!=null&&p.healMul!==1)v=hv+(v-hv)*p.healMul;
-  if(state.rs){if(v<hv-.001){state.rs.taken+=Math.min(hv,hv-v);state.rs.hits++}else if(v>hv&&hv>0)state.rs.healed+=Math.min(v,p.maxHp)-hv}}
+  if(v<hv-.001)buzz(25);if(state.rs){if(v<hv-.001){state.rs.taken+=Math.min(hv,hv-v);state.rs.hits++}else if(v>hv&&hv>0)state.rs.healed+=Math.min(v,p.maxHp)-hv}}
  hv=v}})}
 function hyunmuTick(p,dt){if((p.bar||0)<(p.barMax||2)){p.barT=(p.barT||0)+dt;if(p.barT>=(p.barCD||6)){p.barT=0;p.bar=(p.bar||0)+1;burst(p.x,p.y-6,"#9fe4ff",8)}}else p.barT=0}
 /* 캐릭터 기본 스탯 적용 (캐릭터 목록의 stats 표) */
@@ -2841,7 +2846,7 @@ function drawFlies(){const t=performance.now()/1000;
  for(const f of flies){if(f.x<cam.x-40||f.x>cam.x+W+40||f.y<cam.y-40||f.y>cam.y+H+40)continue;const x=f.x+Math.cos(t*f.s+f.a)*f.r,y=f.y+Math.sin(t*f.s*1.3+f.a)*f.r*.7,b=.5+.5*Math.sin(t*2.2*f.s+f.a*3);ctx.globalAlpha=.12+b*.18;ctx.fillStyle="#ff9a4a";ctx.beginPath();ctx.arc(x,y,7,0,6.283);ctx.fill();ctx.globalAlpha=.5+b*.5;ctx.fillStyle="#ffe0a0";ctx.fillRect(Math.round(x),Math.round(y),2,2)}ctx.globalAlpha=1}
 /* ================= /ART ================= */
 function render(){
-let p=state.p;if(!p)return;setCam();const sk=state.shake||0;if(sk>0){ctx.save();ctx.translate(Math.round(rand(-sk,sk)),Math.round(rand(-sk,sk)))}
+let p=state.p;if(!p)return;setCam();fpsTick();const sk=settings.shake?(state.shake||0):0;if(sk>0){ctx.save();ctx.translate(Math.round(rand(-sk,sk)),Math.round(rand(-sk,sk)))}
 {const k=bg.k||1;ctx.drawImage(bg,cam.x/k,cam.y/k,W/k,H/k,0,0,W,H)}if(state.mode==="tower")towerTint();ctx.save();ctx.translate(-cam.x,-cam.y);ctx.globalCompositeOperation="lighter";ctx.drawImage(glow,Math.round(p.x)-110,Math.round(p.y)-110);ctx.globalCompositeOperation="source-over";
 drawChests();drawAltars();drawMagnets();drawPortal();
 for(const g of state.gems){const b=Math.round(Math.sin(g.phase)*2),x=Math.round(g.x),y=Math.round(g.y)+b;ctx.globalAlpha=.35;ctx.fillStyle="#050a08";ctx.fillRect(x-6,Math.round(g.y)+10,13,3);ctx.globalAlpha=1;ctx.drawImage(g.value>=5?SHARDS.big:SHARDS.small,x-7,y-10,14,20);const s=Math.max(0,Math.sin(g.phase*.8));if(s>.15){const l=Math.round(3+s*4);ctx.globalAlpha=s;ctx.fillStyle="#fff";ctx.fillRect(x+5-l,y-8,l*2+1,1);ctx.fillRect(x+5,y-8-l,1,l*2+1);ctx.globalAlpha=1}}
@@ -2864,9 +2869,9 @@ if(settings.vignette)ctx.drawImage(vig,0,0);
 {const mh=state.p.maxHp||100,hp=Math.max(0,state.p.hp??mh),w=Math.round(W*hp/mh),t=`${Math.ceil(hp)} / ${mh}`+(state.p.charId==="zhuque"&&!state.p.revived&&!state.p.noRevive?tx(" · ✦불사"," · ✦Undying"):"")+(state.p.charId==="hyunmu"?tx(" · 결계 "," · Barrier ")+(state.p.bar||0):"");ctx.fillStyle="#3a1218";ctx.fillRect(0,12,W,14);ctx.fillStyle="#e0526a";ctx.fillRect(0,12,w,14);ctx.fillStyle="#ff9aa8";ctx.fillRect(0,12,w,3);ctx.fillStyle="#5e2430";ctx.fillRect(0,26,W,2);ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#2a0a10";ctx.fillText(t,W/2+1,23);ctx.fillStyle="#fff";ctx.fillText(t,W/2,22);ctx.textAlign="left"}
 drawBossUI();if(state.mode==="tower")drawFloorUI();else{ctx.fillStyle="#0b1510aa";ctx.fillRect(12,34,112,30);ctx.fillStyle="#e7f1df";ctx.font="bold 13px monospace";ctx.fillStyle=state.bossNight?"#ff9aa8":"#e7f1df";ctx.fillText(state.rush?`ROUND ${Math.min(RUSH.order.length,(state.rushI||0)+1)}/${RUSH.order.length}`:`NIGHT ${String(state.night).padStart(2,"0")}`,22,50);ctx.fillStyle="#1d2b22";ctx.fillRect(22,55,92,4);ctx.fillStyle=state.bossNight?"#e0526a":"#ffd54a";ctx.fillRect(22,55,Math.round(92*Math.min(1,(state.nightT||0)/NIGHT_LEN)),4)}ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillText(`${state.enemies.length} HOSTILES`,W-130,51);
 if(state.diff==="hard"){const bx=state.mode==="tower"?178:130;ctx.fillStyle="#2a060cdd";ctx.fillRect(bx,34,48,16);ctx.strokeStyle="#ff4a5a";ctx.lineWidth=1;ctx.strokeRect(bx+.5,34.5,47,15);ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#ff8a94";ctx.fillText("HARD",bx+24,46);ctx.textAlign="left"}
-drawChestUI();drawMinimap();
+drawChestUI();if(settings.minimap)drawMinimap();drawFps();
 if(state.paused&&!state.choosing){ctx.fillStyle="#07100bb0";ctx.fillRect(0,0,W,H);ctx.fillStyle="#f2e8cf";ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText("PAUSED",W/2,H/2);ctx.textAlign="left"}
-if(state.flash>0){ctx.globalAlpha=Math.min(1,state.flash);ctx.fillStyle=state.flashC||"#fff";ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}if(sk>0)ctx.restore()
+if(state.flash>0){ctx.globalAlpha=Math.min(1,state.flash)*(settings.calmFlash?.2:1);ctx.fillStyle=state.flashC||"#fff";ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}if(sk>0)ctx.restore()
 }
 function hud(){if(!state)return;let p=state.p;ui.hpText.textContent=`${Math.ceil(p.hp)} / ${p.maxHp}`+(p.charId==="zhuque"&&!p.revived&&!p.noRevive?tx(" · ✦불사"," · ✦Undying"):"")+(p.charId==="hyunmu"?tx(" · 결계 "," · Barrier ")+(p.bar||0):"")+(p.charId==="baekho"&&p.hunt>0?tx(" · 사냥 "," · Hunt ")+p.hunt:"")+(p.charId==="cheongryong"&&!p.noPassive?tx(" · 여의주 "," · Pearl ")+(p.pearl||0)+"/"+(p.pearlEvery||CHEONG.pearl.every):"")+(p.charId==="hwangryong"&&!p.noPassive?tx(" · 비늘 "," · Scale ")+(p.gscale>0?"◆":"◇"):"")+(p.charId==="qilin"&&!p.noPassive&&p.holy>0?tx(" · 보호막 "," · Shield ")+Math.ceil(p.holy):"")+(p.charId==="imugi"&&!p.noPassive?(p.imAsc>0?tx(" · 승천 "," · Ascended ")+Math.ceil(p.imAsc)+tx("초","s"):tx(" · 염원 "," · Wish ")+Math.floor(Math.min(1,(p.wish||0)/IMUGI.wish.need[Math.min(2,p.evo||0)])*100)+"%"):"")+(p.charId==="qilin"?tx(" · 천명 "," · Mandate ")+Math.floor(Math.min(1,(p.karma||0)/(p.maxHp*QILIN.karma.cap))*100)+"%":"");ui.hpFill.style.width=`${p.hp/p.maxHp*100}%`;ui.expText.textContent=`${state.xp} / ${state.next}`;ui.expFill.style.width=`${state.xp/state.next*100}%`;ui.worldExpText.textContent=`LV ${state.level} · ${state.xp} / ${state.next}`;ui.worldExpFill.style.width=`${state.xp/state.next*100}%`;ui.levelText.textContent=state.level;ui.timeText.textContent=fmtTime(state.time);ui.killsText.textContent=state.kills;syncSkipBtn()}
 /* ===== 주작 패시브 '불사': 1회 부활 (3초 무적, 최대 체력 50% 감소) ===== */
@@ -5429,4 +5434,41 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
    if(down(1))key("Escape");if(down(3)&&!ui.level.classList.contains("hidden"))key("r");if(down(9)){if(state&&state.p&&!state.dead&&state.paused&&ui.start.classList.contains("hidden")&&ui.level.classList.contains("hidden"))key("p");else key("Escape")}}
   prev=gp.buttons.map(x=>!!(x&&x.pressed))}
  requestAnimationFrame(poll)})();
+
+/* ================= ⚙ 설정 창: 카테고리 탭(일반 · 화면 · 조작 · 데이터) + 가로 2줄 배치 ================= */
+(()=>{const sp=$("settingsPanel");if(!sp)return;const panel=sp.querySelector(".panel");if(!panel)return;panel.classList.add("wide-panel","st-panel");
+ const css=document.createElement("style");css.textContent=".st-panel{width:min(900px,95vw)!important}.st-tabs{display:flex;gap:6px;margin:6px 0 12px}.st-tabs button{flex:1;padding:9px 4px;border:2px solid #4a6a4a;background:rgba(8,16,10,.6);color:#d8e6c8;cursor:pointer;font:inherit;font-size:.95em}.st-tabs button.on{background:#ffb04a;border-color:#ffb04a;color:#2a0e08;font-weight:bold}.st-grid{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}.st-grid.on{display:grid}.st-grid>.setting-row{margin:0!important;height:100%;box-sizing:border-box}.st-info{grid-column:1/-1;border:2px dashed #4a6a4a;padding:10px 12px;color:#d8e6c8;line-height:1.7}.st-info b{color:#ffd54a}.st-info kbd{display:inline-block;min-width:1.4em;padding:0 4px;border:1px solid #8a9a7a;margin:0 2px;text-align:center;font:inherit;font-size:.85em}.st-danger strong{color:#ff9a8a!important}@media (max-width:720px){.st-grid{grid-template-columns:1fr}.st-tabs button{font-size:.85em;padding:8px 2px}}";document.head.appendChild(css);
+ const T={gen:["⚙ 일반","⚙ General"],disp:["🖥 화면","🖥 Display"],ctrl:["🎮 조작","🎮 Controls"],data:["💾 데이터","💾 Data"]};
+ const tabs=document.createElement("div");tabs.className="st-tabs";tabs.setAttribute("role","tablist");const grids={};
+ for(const k in T){const b=document.createElement("button");b.type="button";b.dataset.st=k;b.setAttribute("role","tab");tabs.appendChild(b);const g=document.createElement("div");g.className="st-grid";g.dataset.st=k;grids[k]=g}
+ const h2=panel.querySelector("h2");h2.after(tabs);let last=tabs;for(const k in T){last.after(grids[k]);last=grids[k]}
+ // 새 설정 줄 만들기
+ const NEW={shake:["화면 흔들림","Screen shake","폭발 · 보스 공격 때 화면이 흔들려요","Shake the screen on explosions and boss attacks"],calmFlash:["번쩍임 줄이기","Reduce flashes","화면 전체가 번쩍이는 효과를 약하게 해요 (빛에 민감하면 켜세요)","Soften full-screen flashes (for light sensitivity)"],minimap:["미니맵","Minimap","오른쪽 위 작은 지도를 보여요","Show the small map at the top right"],fps:["FPS 표시","Show FPS","왼쪽 위에 초당 프레임 수를 보여요 (휴대폰 성능 확인용)","Show frames per second at the top left"],vibrate:["진동","Vibration","맞을 때 휴대폰 · 게임패드가 짧게 떨려요","Phone / gamepad buzzes briefly when you get hit"]};
+ const mkToggle=k=>{const b=document.createElement("button");b.className="setting-row toggle";b.type="button";b.setAttribute("role","switch");b.dataset.key=k;b.innerHTML='<span class="row-text"><strong></strong><small></small></span><span class="row-right"><span class="switch"><i></i></span><b class="state-text"></b></span>';b.addEventListener("click",()=>{settings[k]=!settings[k];saveSettings();syncSettings();if(k==="vibrate"&&settings.vibrate)buzz(40)});return b};
+ const rows={};for(const k in NEW)rows[k]=mkToggle(k);
+ const pad=document.createElement("div");pad.className="st-info";
+ const wipe=document.createElement("button");wipe.type="button";wipe.className="setting-row st-danger";wipe.id="wipeRow";wipe.innerHTML='<span class="row-text"><strong></strong><small></small></span><span class="row-right"><b class="state-text">🗑</b></span>';
+ wipe.addEventListener("click",async()=>{if(!confirm(tx("정말 모든 진행을 지우고 처음부터 시작할까요?\n코인 · 캐릭터 · 기록 · 업적 · 강화 · 퀘스트가 모두 사라져요. (설정은 남아요)","Erase ALL progress and start over?\nCoins, characters, records, achievements, upgrades and quests will be gone. (Settings stay)")))return;
+  if(!confirm(tx("되돌릴 수 없어요. 마지막으로 확인할게요. 지울까요?","This cannot be undone. Last check: erase everything?")))return;
+  const keep=new Set([SETTINGS_KEY]);const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("ps_")&&!keep.has(k))ks.push(k)}
+  for(const k of ks)localStorage.removeItem(k);
+  try{if(typeof cloud!=="undefined"&&cloud.user){wipe.querySelector("small").textContent=tx("클라우드 세이브도 비우는 중…","Clearing cloud save too…");await cloud.upload(true)}}catch(_){}
+  Storage.prototype.setItem=function(){};window.__saveLock=true;location.reload()});
+ const byId=id=>$(id),byKey=k=>panel.querySelector('.toggle[data-key="'+k+'"]');
+ const PLAN={gen:[byId("langButton"),byId("soundButton"),byKey("autoPause"),rows.vibrate,byId("tutRow")],
+  disp:[byId("fsButton"),byKey("pixelFont"),byKey("dmgNums"),byKey("fireflies"),byKey("vignette"),rows.shake,rows.calmFlash,rows.minimap,rows.fps],
+  ctrl:[byId("skipKeyButton"),byId("titleKeyButton"),pad],
+  data:[byId("installRow"),byId("backupRow"),wipe]};
+ const placed=new Set();for(const k in PLAN)for(const el of PLAN[k])if(el){grids[k].appendChild(el);placed.add(el)}
+ for(const el of [...panel.querySelectorAll(":scope > .setting-row")])if(!placed.has(el))grids.gen.appendChild(el); // 나중에 생기는 줄은 일반으로
+ function show(k){if(!T[k])k="gen";for(const b of tabs.children){const on=b.dataset.st===k;b.classList.toggle("on",on);b.setAttribute("aria-selected",String(on))}for(const g in grids)grids[g].classList.toggle("on",g===k);if(settings.setTab!==k){settings.setTab=k;saveSettings()}}
+ tabs.addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(b)show(b.dataset.st)});
+ function relang(){for(const b of tabs.children)b.textContent=tx(T[b.dataset.st][0],T[b.dataset.st][1]);
+  for(const k in NEW){const r=rows[k];r.querySelector("strong").textContent=tx(NEW[k][0],NEW[k][1]);r.querySelector("small").textContent=tx(NEW[k][2],NEW[k][3])}
+  wipe.querySelector("strong").textContent=tx("모든 데이터 지우기","Erase all data");wipe.querySelector("small").textContent=tx("진행을 모두 지우고 처음부터 시작해요 (로그인 중이면 클라우드 세이브도 비워요)","Erase all progress and start fresh (also clears your cloud save if signed in)");
+  pad.innerHTML=tx("<b>🎮 게임패드</b> (Xbox · PlayStation · 스위치 프로)<br>왼쪽 스틱 / 십자키 이동 · <kbd>A</kbd> 선택 · <kbd>B</kbd> 뒤로 · <kbd>Y</kbd> 강화 다시 뽑기 · <kbd>START</kbd> 일시정지 · <kbd>SELECT</kbd> 웨이브 스킵<br><b>⌨ 키보드</b> WASD / 방향키 이동 · <kbd>P</kbd> 일시정지 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 강화 선택 · <kbd>R</kbd> 다시 뽑기 · <kbd>F</kbd> 전체화면 · <kbd>M</kbd> 맵 바꾸기 (타이틀)","<b>🎮 Gamepad</b> (Xbox · PlayStation · Switch Pro)<br>Left stick / D-pad move · <kbd>A</kbd> select · <kbd>B</kbd> back · <kbd>Y</kbd> reroll · <kbd>START</kbd> pause · <kbd>SELECT</kbd> wave skip<br><b>⌨ Keyboard</b> WASD / arrows move · <kbd>P</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pick upgrade · <kbd>R</kbd> reroll · <kbd>F</kbd> fullscreen · <kbd>M</kbd> change map (title)");
+  syncSettings()}
+ relang();show(settings.setTab);
+ const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()};
+ if(typeof MutationObserver==="function")new MutationObserver(()=>{if(!sp.classList.contains("hidden"))relang()}).observe(sp,{attributes:true,attributeFilter:["class"]})})();
 })();
