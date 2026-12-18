@@ -2700,7 +2700,7 @@ function grantRelic(x,y){
 /* ===== 경험치 규칙 — 숫자만 바꿔서 조절하세요 =====
    killMul: 몹 처치 경험치 배율 · decayPerLv: 레벨 1 오를 때마다 줄어드는 비율 (.0001 = 0.01%) · minRate: 최소 비율
    growth/add: 다음 레벨 필요 경험치 = 올림(지금 필요량 × growth + add) (예전 1.18 / 2) */
-const XP_RULE={killMul:4,decayPerLv:.0001,minRate:.1,growth:1.12,add:2};
+const XP_RULE={killMul:1,decayPerLv:.0001,minRate:.1,growth:1.12,add:2}; // 경험치 패치: killMul 4 → 1 (획득량 1/4 · Lv20은 약 4~7분, Lv40은 약 8~12분)
 const xpLevelRate=()=>Math.max(XP_RULE.minRate,1-XP_RULE.decayPerLv*((state.level||1)-1));
 const nextNeed=n=>Math.ceil(n*XP_RULE.growth+XP_RULE.add);
 function xpGain(v){state.xpFrac=(state.xpFrac||0)+v*XP_RULE.killMul*xpLevelRate()*(state.p.xpMul||1);const n=Math.floor(state.xpFrac);state.xpFrac-=n;xp(n)}
