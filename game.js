@@ -50,9 +50,9 @@ const EASY_UP=ENEMY_UP.easy,upT=()=>ENEMY_UP[state&&state.diff==="hard"?"hard":"
    정예 몹: eliteFrom NIGHT부터 일정 확률로 체력 3배 · 공격 1.5배 · 크기 1.3배 (최대 eliteMax)
    보스: NIGHT마다 bossHp만큼 체력이 더 늘어나요 (보스는 이미 순서마다 강해져서 지금은 0) · 마녀의 등불처럼 보스에 딸린 것은 그대로 */
 const STORY_DIFF={hpLin:.08,hpQuad:.002,dmg:.04,eliteFrom:10,elitePer:.005,eliteMax:.15,bossHp:0};
-function storyScale(e){if(e.owner||e.type==="lantern")return;const n=Math.min(50,state.night||1)-1;if(e.boss){const m=1+n*STORY_DIFF.bossHp;e.hp*=m;e.maxHp*=m;return}
+function storyScale(e){if(e.owner||e.minion||e.type==="lantern")return;/* 보스가 부르는 졸개 · 마녀 등불은 그대로 */const n=Math.min(50,state.night||1)-1;if(e.boss){const m=1+n*STORY_DIFF.bossHp;e.hp*=m;e.maxHp*=m;return}
  const hm=1+n*STORY_DIFF.hpLin+n*n*STORY_DIFF.hpQuad,dm=1+n*STORY_DIFF.dmg;let el=1,ed=1;
- if(!e.elite&&state.night>=STORY_DIFF.eliteFrom&&Math.random()<Math.min(STORY_DIFF.eliteMax,(state.night-STORY_DIFF.eliteFrom+1)*STORY_DIFF.elitePer)){e.elite=true;el=3;ed=1.5;e.r=(e.r||10)*1.3}
+ if(e.evElite||!e.elite&&state.night>=STORY_DIFF.eliteFrom&&Math.random()<Math.min(STORY_DIFF.eliteMax,(state.night-STORY_DIFF.eliteFrom+1)*STORY_DIFF.elitePer)){e.elite=true;el=3;ed=1.5;e.r=(e.r||10)*1.3}
  e.hp*=hm*el;e.maxHp*=hm*el;if(e.damage)e.damage=Math.round(e.damage*dm*ed);if(e.shot)e.shot*=dm*ed}
 function easyScale(){const U=upT();for(const e of state.enemies)if(!e.ez){e.ez=1;e.xb=e.maxHp/(e.hpMul||1);if(state.mode!=="tower"&&!state.rush&&!e.mkid)storyScale(e);if(state.rush&&e.boss){e.hp*=RUSH.bossHp;e.maxHp*=RUSH.bossHp}const m=e.boss?U.bossHp:U.hp;e.hp*=m;e.maxHp=(e.maxHp||e.hp/m)*m;if(e.speed)e.speed*=U.spd;if(dailyRun)dailyMod(e);if(state.endless&&state.night>50&&!e.boss)endlessMod(e)}}
 const HARD={hp:.7,atk:.75,dmgTaken:1.25,spd:.95,rate:1.1,pick:.8,xp:.7,heal:.5}; // 최대 체력 · 공격력 · 받는 피해 · 이동 속도 · 공격 간격 · 흡수 범위 · 경험치 · 회복량 (배율) + 캐릭터 패시브 비활성화
@@ -591,10 +591,14 @@ function igDraw(){const p=state.p;if(!p)return;const t=state.time;ctx.save();
 // 가중치 추첨 (중복 없이 n개)
 function pickWeighted(list,n){const pool=[...list],out=[];while(out.length<n&&pool.length){let t=pool.reduce((a,u)=>a+u.w,0),r=Math.random()*t,i=0;for(;i<pool.length-1;i++){r-=pool[i].w;if(r<0)break}out.push(pool.splice(i,1)[0])}return out}
 const NIGHT_LEN=30,BOSS_EVERY=10; // 한 NIGHT 길이(초), 보스 등장 주기(NIGHT)
+/* 초반 템포: NIGHT 1~nights는 len초로 짧게 · 레벨 lvFull까지는 경험치 xp배, lvEnd까지 서서히 1배로 */
+const EARLY={nights:10,len:20,xp:3,lvFull:8,lvEnd:16};
+const nightLen=n=>(n||1)<=EARLY.nights?EARLY.len:NIGHT_LEN;
+const earlyXp=()=>{const L=state.level||1;return L<=EARLY.lvFull?EARLY.xp:L>=EARLY.lvEnd?1:EARLY.xp-(EARLY.xp-1)*(L-EARLY.lvFull)/(EARLY.lvEnd-EARLY.lvFull)};
 function reset(){
 state={paused:false,dead:false,choosing:false,time:0,kills:0,spawn:0,arrowTimer:0,pulseTimer:3.5,lightTimer:4.5,featherTimer:0,level:1,xp:0,next:8,enemies:[],arrows:[],gems:[],magnets:[],particles:[],fx:[],eb:[],night:1,nightT:0,bossNight:false,bossSpawned:false,banner:null,dark:0,win:null,rs:{dmg:{},taken:0,hits:0,healed:0,blocked:0,ups:{},altar:{},bosses:[],elites:0},won:false,winDone:false,mode:gameMode,diff:gameDiff,lives:gameMode==="tower"?TOWER_LIVES[gameDiff]:0,floor:1,floorKills:0,floorTarget:floorTarget(1),portal:null,wardenSpawned:false,
 p:{x:WW/2,y:WH/2,r:10,face:1,anim:0,moving:false,speed:175,hp:100,maxHp:100,invuln:0,pickup:48,arrowDamage:1,arrowRate:.72,arrowSpeed:390,arrowPierce:2,blades:1,bladeDamage:1,bladeRadius:40,pulse:0,lightning:0,feathers:0}};
-initChests();initAltars();state.startX=state.p.x;state.startY=state.p.y;state.p.charId=dailyRun?dailyRun.char:chars.sel();state.p.swingT=0;applyCharStats(state.p);if(dailyRun)dailyApply(state.p);state.endless=!!endlessRun&&!dailyRun;state.rush=!!rushRun&&!dailyRun&&!endlessRun;if(state.rush)rushInit();if(state.endless)state.banner={text:"♾ "+tx("무한 모드 · 어디까지 버틸 수 있을까?","Endless Mode · How long can you last?"),t:2.8};rec.newRun();stopTitle();document.body.classList.remove("on-title");closeModals();ui.start.classList.add("hidden");ui.start.classList.remove("fade");ui.level.classList.add("hidden");ui.over.classList.add("hidden");ending.classList.add("hidden");ui.pause.classList.add("hidden");hud();
+initChests();initAltars();state.startX=state.p.x;state.startY=state.p.y;state.p.charId=dailyRun?dailyRun.char:chars.sel();state.p.swingT=0;applyCharStats(state.p);if(dailyRun)dailyApply(state.p);state.endless=!!endlessRun&&!dailyRun;state.hyper=!!settings.hyper&&state.mode!=="tower"&&!dailyRun&&!rushRun;state.rush=!!rushRun&&!dailyRun&&!endlessRun;if(state.rush)rushInit();if(state.endless)state.banner={text:"♾ "+tx("무한 모드 · 어디까지 버틸 수 있을까?","Endless Mode · How long can you last?"),t:2.8};rec.newRun();stopTitle();document.body.classList.remove("on-title");closeModals();ui.start.classList.add("hidden");ui.start.classList.remove("fade");ui.level.classList.add("hidden");ui.over.classList.add("hidden");ending.classList.add("hidden");ui.pause.classList.add("hidden");hud();
 if(gameMode==="tower")state.banner={text:"1F · "+tx("마법의 탑","Magic Tower"),t:2.4};
 if(raf)cancelAnimationFrame(raf);lastTime=performance.now();raf=requestAnimationFrame(loop);
 }
@@ -747,7 +751,7 @@ function elemDraw(e){if(e.brandT>0&&e.hp>0){const bx=Math.round(e.x),by=Math.rou
  if(e.rendT>0){ctx.globalAlpha=.35+.1*e.rend;ctx.strokeStyle="#ffffff";ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<Math.min(3,Math.ceil(e.rend/2));i++){ctx.moveTo(x-r*.6+i*4,y-r*.6);ctx.lineTo(x-r*.1+i*4,y+r*.3)}ctx.stroke();ctx.globalAlpha=1}
  if(e.shockT>0){ctx.strokeStyle=Math.sin(t*40)>0?"#fff2a0":"#9fe8ff";ctx.lineWidth=1.5;ctx.beginPath();for(const d of[-1,1]){ctx.moveTo(x+d*(r+1),y-r);ctx.lineTo(x+d*(r+4),y-r+3);ctx.lineTo(x+d*(r+1),y-r+5);ctx.lineTo(x+d*(r+4),y-r+8)}ctx.stroke()}
  ctx.restore()}
-function hurt(e,n,color="#fff0b0",src){if(!inMap(e)||e.immune)return;if(e.mirror){mirrorHit(e);return}if(e.type==="witch"){if(e.exposed>0)n*=WITCH.exposedMul;else if(e.shieldOn){n*=WITCH.shieldMul;color="#7affe0"}}const dm=n*(state.p.dmgMul||1)*(state.p.stance?SKN.h_stance.atk:1)*elemTaken(e),h0=Math.max(0,e.hp);e.hp-=dm;if(settings.dmgNums)dmgNum(e,dm);if(state.rs){const k=src||"etc";state.rs.dmg[k]=(state.rs.dmg[k]||0)+Math.min(dm,h0)}{const p=state.p;if(p.vamp&&p.hp>0&&p.hp<p.maxHp&&p.vampBud>0){const h=Math.min(dm*p.vamp,p.vampBud);p.vampBud-=h;p.hp=Math.min(p.maxHp,p.hp+h);if(Math.random()<.08)burst(p.x,p.y-10,"#ff5a6a",1)}}e.hit=.12;burst(e.x,e.y,color,3);elemHit(e,src);skHit(e,src)}
+function hurt(e,n,color="#fff0b0",src){if(!inMap(e)||e.immune)return;if(e.mirror){mirrorHit(e);return}if(e.boss)n*=bossExpose(e);if(e.type==="witch"){if(e.exposed>0)n*=WITCH.exposedMul;else if(e.shieldOn){n*=WITCH.shieldMul;color="#7affe0"}}const dm=n*(state.p.dmgMul||1)*(state.p.stance?SKN.h_stance.atk:1)*elemTaken(e),h0=Math.max(0,e.hp);e.hp-=dm;if(settings.dmgNums)dmgNum(e,dm);if(state.rs){const k=src||"etc";state.rs.dmg[k]=(state.rs.dmg[k]||0)+Math.min(dm,h0)}{const p=state.p;if(p.vamp&&p.hp>0&&p.hp<p.maxHp&&p.vampBud>0){const h=Math.min(dm*p.vamp,p.vampBud);p.vampBud-=h;p.hp=Math.min(p.maxHp,p.hp+h);if(Math.random()<.08)burst(p.x,p.y-10,"#ff5a6a",1)}}e.hit=.12;burst(e.x,e.y,color,3);elemHit(e,src);skHit(e,src)}
 /* ===== 피해 숫자: 적을 때리면 숫자가 떠올라요 (설정에서 끄고 켜기) · 같은 적을 연달아 때리면 숫자가 합쳐져요 ===== */
 const DMG_NUM={life:.75,merge:.3,rise:22,max:60};
 function dmgNum(e,v){if(!(v>0))return;const L=state.dn||(state.dn=[]),t=state.time,d=e._dn;
@@ -765,6 +769,47 @@ let buzzT=0;function buzz(ms){if(!settings.vibrate)return;const now=performance.
  try{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected&&g.vibrationActuator);if(gp)gp.vibrationActuator.playEffect("dual-rumble",{duration:ms*2,strongMagnitude:.4,weakMagnitude:.6})}catch(_){}}
 const fpsS={n:0,t:0,v:0};function fpsTick(){const now=performance.now();fpsS.n++;if(now-fpsS.t>=500){fpsS.v=Math.round(fpsS.n*1000/(now-fpsS.t||1));fpsS.n=0;fpsS.t=now}}
 function drawFps(){if(!settings.fps)return;const v=fpsS.v;ctx.font="bold 11px monospace";ctx.textAlign="left";ctx.fillStyle="#0b1510cc";ctx.fillRect(12,68,64,16);ctx.fillStyle=v>=50?"#8fe39a":v>=30?"#ffd54a":"#ff8a7a";ctx.fillText(v+" FPS",17,80)}
+/* ===== 🌙 NIGHT 이벤트: from NIGHT부터 보스가 없는 NIGHT에 chance 확률로 하나가 일어나요 (스토리 · 무한 · 오늘의 도전) =====
+   blood 핏빛 달: 적이 gap배 간격(=2배 많이) · 경험치 xp배 / thief 불씨 도둑: 도망치는 황금 박쥐, 잡으면 경험치 보따리 (time초 뒤 도망)
+   meteor 유성우: every초마다 경고 뒤 떨어지는 운석 (적도 맞아요) / elite 정예 무리: 정예 n마리, 모두 잡으면 보상 */
+const NIGHT_EVENT={from:6,chance:.35,blood:{gap:.5,xp:2},thief:{time:22,speed:150,hp:14,gems:14},meteor:{every:1.1,warn:1.2,r:46,dmg:12,hit:8},elite:{n:5,gems:12}};
+const EV_NAME={blood:["🌕 핏빛 달","🌕 Blood Moon","적이 2배 · 경험치 2배","2× foes · 2× EXP"],thief:["👛 불씨 도둑","👛 Ember Thief","황금 박쥐를 잡으면 보따리!","Catch the golden bat for loot!"],meteor:["☄ 유성우","☄ Meteor Shower","붉은 원을 피하세요 (적도 맞아요)","Dodge the red circles (they hit foes too)"],elite:["⭐ 정예 무리","⭐ Elite Pack","정예를 모두 잡으면 보상!","Defeat every elite for a reward!"]};
+function evOK(){return state.mode!=="tower"&&!state.rush&&!state.tutSlow&&!state.win}
+function evStart(k){const C=NIGHT_EVENT,p=state.p,ev=state.ev={k,n:state.night,t:0};
+ if(k==="blood"){ev.gap=C.blood.gap;ev.xp=C.blood.xp}
+ else if(k==="thief"){const a=Math.random()*6.283,e={x:clamp(p.x+Math.cos(a)*320,40,WW-40),y:clamp(p.y+Math.sin(a)*240,60,WH-40),type:"bat",thief:true,ph:0,r:9,speed:0,hp:C.thief.hp,maxHp:C.thief.hp,damage:0,color:"#ffd54a",hit:0,bladeCD:0};state.enemies.push(e);ev.thief=e}
+ else if(k==="meteor"){ev.mt=1;ev.mets=[]}
+ else if(k==="elite"){const n0=state.enemies.length;for(let i=0;i<C.elite.n;i++)spawnEnemy();ev.pack=state.enemies.slice(n0);for(const e of ev.pack)e.evElite=1}
+ state.banner={text:tx(EV_NAME[k][0]+" · "+EV_NAME[k][2],EV_NAME[k][1]+" · "+EV_NAME[k][3]),t:3};if(typeof audio!=="undefined")try{audio.sfx("altar")}catch(_){}}
+function evGems(x,y,n){for(let i=0;i<n;i++){const a=Math.random()*6.283,d=rand(10,60);state.gems.push({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,r:5,value:6,phase:rand(0,6)})}}
+function evEnd(){const ev=state.ev;if(ev&&ev.thief&&ev.thief.hp>0){state.enemies=state.enemies.filter(e=>e!==ev.thief);burst(ev.thief.x,ev.thief.y,"#ffd54a",14)}state.ev=null}
+function evTick(dt){if(!state||!state.p)return;const ev=state.ev,C=NIGHT_EVENT;
+ if(ev&&(ev.n!==state.night||state.bossNight||!evOK()))evEnd();
+ if(!state.ev&&evOK()&&!state.bossNight&&state.night>=C.from&&state.evLast!==state.night&&!(state.night%BOSS_EVERY===0||state.night===WITCH_NIGHT||isMBNight(state.night))&&(state.nightT||0)<1.5){
+  state.evLast=state.night;if(Math.random()<C.chance&&state.evPrev!==state.night-1){state.evPrev=state.night;const L=["blood","thief","meteor","elite"];evStart(L[Math.floor(Math.random()*L.length)])}}
+ const e2=state.ev;if(!e2)return;e2.t+=dt;const p=state.p;
+ if(e2.k==="thief"){const th=e2.thief;
+  if(th.hp<=0&&!e2.got){e2.got=true;evGems(th.x,th.y,C.thief.gems);burst(th.x,th.y,"#ffd54a",30);state.banner={text:tx("👛 불씨 도둑을 잡았어요!","👛 Caught the Ember Thief!"),t:2}}
+  else if(th.hp>0){const dx=th.x-p.x,dy=th.y-p.y,d=Math.hypot(dx,dy)||1,j=Math.sin(e2.t*3)*.6;const vx=dx/d+(-dy/d)*j,vy=dy/d+(dx/d)*j,m=Math.hypot(vx,vy)||1;th.x=clamp(th.x+vx/m*C.thief.speed*dt,30,WW-30);th.y=clamp(th.y+vy/m*C.thief.speed*dt,50,WH-30);th.face=vx>0?1:-1;
+   if(Math.random()<dt*20)state.particles.push({x:th.x+rand(-6,6),y:th.y+rand(-4,6),vx:0,vy:20,life:.5,max:.5,color:"#ffd54a",size:2});
+   if(e2.t>C.thief.time){evEnd();state.banner={text:tx("불씨 도둑이 도망쳤어요…","The Ember Thief escaped…"),t:2}}}}
+ else if(e2.k==="meteor"){e2.mt-=dt;if(e2.mt<=0){e2.mt=C.meteor.every;const a=Math.random()*6.283,d=Math.random()*130;e2.mets.push({x:p.x+Math.cos(a)*d+(p.moving?Math.cos(Math.atan2(p.vy||0,p.vx||p.face||1))*40:0),y:p.y+Math.sin(a)*d,t:C.meteor.warn})}
+  for(const m of e2.mets){m.t-=dt;if(m.t<=0&&!m.done){m.done=true;const R=C.meteor.r;if(Math.hypot(p.x-m.x,p.y-m.y)<R)mbHitP(C.meteor.dmg*(1+(state.night-1)*STORY_DIFF.dmg));for(const e of state.enemies)if(!e.boss&&Math.hypot(e.x-m.x,e.y-m.y)<R+e.r)hurt(e,C.meteor.hit*(1+(state.night-1)*.1),"#ff9a4a","ev_meteor");burst(m.x,m.y,"#ff7a3a",18);burst(m.x,m.y,"#ffd54a",10);state.shake=Math.max(state.shake||0,4)}}
+  e2.mets=e2.mets.filter(m=>m.t>-.35)}
+ else if(e2.k==="elite"&&!e2.done&&e2.pack.length&&e2.pack.every(e=>e.hp<=0)){e2.done=true;evGems(p.x,p.y,C.elite.gems);state.banner={text:tx("⭐ 정예 무리 섬멸! 보상을 받았어요","⭐ Elite pack defeated! Reward dropped"),t:2.2}}}
+function evDraw(){const ev=state.ev;if(!ev)return;const t=state.time;
+ if(ev.k==="blood"){ctx.save();ctx.globalAlpha=.1+.03*Math.sin(t*2);ctx.fillStyle="#ff2030";ctx.fillRect(cam.x,cam.y,W,H);ctx.restore()}
+ else if(ev.k==="meteor"){ctx.save();for(const m of ev.mets){const R=NIGHT_EVENT.meteor.r;if(m.t>0){const k=1-m.t/NIGHT_EVENT.meteor.warn;ctx.globalAlpha=.25+.35*k;ctx.strokeStyle="#ff5a3a";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(m.x,m.y,R,R*.6,0,0,6.283);ctx.stroke();ctx.globalAlpha=.12+.2*k;ctx.fillStyle="#ff3a2a";ctx.beginPath();ctx.ellipse(m.x,m.y,R*k,R*.6*k,0,0,6.283);ctx.fill();
+   if(k>.6){const fy=m.y-260*(1-k)/.4;ctx.globalAlpha=1;ctx.fillStyle="#ffd54a";ctx.fillRect(m.x-3,fy-6,6,6);ctx.fillStyle="#ff7a3a";ctx.fillRect(m.x-2,fy-18,4,12)}}}ctx.restore()}
+ else if(ev.k==="thief"&&ev.thief&&ev.thief.hp>0){const e=ev.thief;ctx.save();ctx.globalCompositeOperation="lighter";ctx.globalAlpha=.35+.15*Math.sin(t*8);ctx.fillStyle="#ffd54a";ctx.beginPath();ctx.arc(e.x,e.y,18,0,6.283);ctx.fill();ctx.restore();
+  ctx.save();ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#1a0806";ctx.fillText("👛",e.x+1,e.y-19);ctx.fillStyle="#ffd54a";ctx.fillText("👛",e.x,e.y-20);ctx.restore()}
+ else if(ev.k==="elite"){ctx.save();ctx.strokeStyle="#ffd54a";ctx.lineWidth=2;for(const e of ev.pack)if(e.hp>0){ctx.globalAlpha=.5+.3*Math.sin(t*6);ctx.beginPath();ctx.arc(e.x,e.y,(e.r||10)+7,0,6.283);ctx.stroke()}ctx.restore()}}
+function evHud(){const ev=state.ev;if(!ev)return;
+ if(ev.k==="thief"&&ev.thief&&ev.thief.hp>0){const e=ev.thief,sx=e.x-cam.x,sy=e.y-cam.y;if(sx<0||sx>W||sy<0||sy>H){const cx=W/2,cy=H/2,a=Math.atan2(sy-cy,sx-cx),m=34,ex=clamp(cx+Math.cos(a)*1e4,m,W-m),ey=clamp(cy+Math.sin(a)*1e4,m+40,H-m-40),k=Math.min((W/2-m)/Math.abs(Math.cos(a)||1e-6),(H/2-m-40)/Math.abs(Math.sin(a)||1e-6)),ax=cx+Math.cos(a)*k,ay=cy+Math.sin(a)*k;
+  ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.globalAlpha=.7+.3*Math.sin(state.time*8);ctx.fillStyle="#ffd54a";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-10);ctx.lineTo(-4,0);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore()}}let txt=tx(EV_NAME[ev.k][0],EV_NAME[ev.k][1]);
+ if(ev.k==="thief"&&ev.thief&&ev.thief.hp>0&&!ev.got)txt+=" "+Math.max(0,Math.ceil(NIGHT_EVENT.thief.time-ev.t))+tx("초","s");
+ if(ev.k==="elite")txt+=" "+ev.pack.filter(e=>e.hp<=0).length+"/"+ev.pack.length;
+ ctx.save();ctx.font="bold 12px monospace";const w=ctx.measureText(txt).width+14,y=settings.fps?88:68;ctx.fillStyle=ev.k==="blood"?"#3a0a10dd":"#1a1206dd";ctx.fillRect(12,y,w,18);ctx.fillStyle=ev.k==="blood"?"#ff8a8a":"#ffd54a";ctx.textAlign="left";ctx.fillText(txt,19,y+13);ctx.restore()}
 function zig(x1,y1,x2,y2,n,j){const pts=[{x:x1,y:y1}];for(let i=1;i<n;i++){const t=i/n;pts.push({x:x1+(x2-x1)*t+rand(-j,j),y:y1+(y2-y1)*t+rand(-j,j)})}pts.push({x:x2,y:y2});return pts}
 const SPORE_PAL={fire:["#ff8a2a","#c0301a","#ffb04a","#ffe08a"],ice:["#8da2ff","#3a4a9a","#a8baff","#e0e8ff"],dark:["#b27be0","#7b3fb8","#c08cf0","#ead3ff"]};
 const METEOR_FALL=.45;
@@ -879,14 +924,14 @@ function spdOf(p){return p.speed*(p.huntS||1)*(p.ascS||1)*(p.imS||1)}
 const apsTxt=v=>(Math.round(v*100)/100).toFixed(2)+tx("회/초","/s");
 function rateNow(){const p=state&&state.p;if(p&&state.arrowTimer>fireInt(p))state.arrowTimer=fireInt(p)} // 공격 속도 강화가 바로 적용되게
 function update(dt){
-if(state.paused||state.dead)return;let p=state.p;state.time+=dt;p.invuln=Math.max(0,p.invuln-dt);if(state.win)p.invuln=Math.max(p.invuln,.5);if(dbg.god)p.hp=p.maxHp;if(dbg.nomob)state.spawn=999;if(state.dark>0){state.dark-=dt;if(!state.enemies.some(e=>e.boss&&e.type==="owl"))state.dark=0}
+if(state.paused||state.dead)return;evTick(dt);let p=state.p;state.time+=dt;p.invuln=Math.max(0,p.invuln-dt);if(state.win)p.invuln=Math.max(p.invuln,.5);if(dbg.god)p.hp=p.maxHp;if(dbg.nomob)state.spawn=999;if(state.dark>0){state.dark-=dt;if(!state.enemies.some(e=>e.boss&&e.type==="owl"))state.dark=0}
 let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(joy.on){dx=joy.x;dy=joy.y}else if(pad.on){dx=pad.x;dy=pad.y}else if(dx||dy){let m=Math.hypot(dx,dy);dx/=m;dy/=m}
 p.moving=!!(dx||dy);if(dx)p.face=dx>0?1:-1;if(p.moving)p.anim+=dt;p.x=clamp(p.x+dx*spdOf(p)*dt,p.r+26,WW-p.r-26);p.y=clamp(p.y+dy*spdOf(p)*dt,p.r+30,WH-p.r-24);if(state.mode==="tower")rockPush(p,p.r);setCam();updatePassives(dt);
-easyScale();state.spawn-=dt;if(state.spawn<=0&&!state.win){if(state.enemies.length<MAX_ENEMIES)spawnEnemy();state.spawn=Math.max(.25,1.2-state.time*.007)/SPAWN_MUL*spawnGapMul()*(state.bossNight&&state.mode!=="tower"?BOSS_NIGHT_GAP:1)*(state.mode==="tower"?Math.max(TOWER_DIFF.spawnMin,1-((state.floor||1)-1)*TOWER_DIFF.spawnPerFloor)/TOWER_DIFF.spawnBoost:1)}
+easyScale();state.spawn-=dt;if(state.spawn<=0&&!state.win){if(state.enemies.length<MAX_ENEMIES)spawnEnemy();state.spawn=Math.max(.25,1.2-state.time*.007)/SPAWN_MUL*spawnGapMul()*(state.bossNight&&state.mode!=="tower"?BOSS_NIGHT_GAP:1)*(state.ev&&state.ev.gap||1)*(state.mode==="tower"?Math.max(TOWER_DIFF.spawnMin,1-((state.floor||1)-1)*TOWER_DIFF.spawnPerFloor)/TOWER_DIFF.spawnBoost:1)}
 if(state.skipQ>0&&!state.win&&!dbg.nomob){state.skipAcc=(state.skipAcc||0)+dt*(state.skipRate||state.skipQ/SKIP_FLUSH);while(state.skipAcc>=1&&state.skipQ>0&&state.enemies.length<MAX_ENEMIES){spawnEnemy();state.skipQ--;state.skipAcc--}if(state.enemies.length>=MAX_ENEMIES)state.skipAcc=Math.min(state.skipAcc,1)}
 if(state.mode==="tower")towerTick(dt);
 else if(state.bossNight){if(!state.bossSpawned){if(spawnBoss(state.night===WITCH_NIGHT?"witch":isMBNight(state.night)?"mapboss":state.night/BOSS_EVERY))state.bossSpawned=true}else if(!state.enemies.some(e=>e.boss)&&!state.win){state.bossNight=false;state.bossSpawned=false;state.night++;state.nightT=0}}
-else{state.nightT+=dt;if(state.nightT>=NIGHT_LEN){if(state.night%BOSS_EVERY===0||state.night===WITCH_NIGHT||isMBNight(state.night)){state.nightT=NIGHT_LEN;state.bossNight=true}else{state.night++;state.nightT=0}}}
+else{state.nightT+=dt;if(state.nightT>=nightLen(state.night)){if(state.night%BOSS_EVERY===0||state.night===WITCH_NIGHT||isMBNight(state.night)){state.nightT=nightLen(state.night);state.bossNight=true}else{state.night++;state.nightT=0}}}
 for(const b of state.eb){if(b.ax){b.vx+=b.ax*dt;b.vy+=b.ay*dt}if(b.home>0){b.home-=dt;const sp=Math.hypot(b.vx,b.vy),cur=Math.atan2(b.vy,b.vx);let da=Math.atan2(p.y-b.y,p.x-b.x)-cur;da=Math.atan2(Math.sin(da),Math.cos(da));const na=cur+clamp(da,-2.4*dt,2.4*dt);b.vx=Math.cos(na)*sp;b.vy=Math.sin(na)*sp}b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(p.invuln<=0&&dist2(p,b)<(p.r+b.r)**2){p.hp-=(b.dmg||12)*(p.guard||1)*(state.mode==="tower"?1+((state.floor||1)-1)*TOWER_DIFF.bulletDmg:1);p.invuln=.8;b.life=0;burst(p.x,p.y,"#ff6b78",8);if(p.hp<=0){p.hp=0;die()}}}
 state.eb=state.eb.filter(b=>b.life>0&&b.x>-20&&b.x<WW+20&&b.y>-20&&b.y<WH+20);
 p.swingT=Math.max(0,(p.swingT||0)-dt);p.whipT=Math.max(0,(p.whipT||0)-dt);state.arrowTimer-=dt;if(state.arrowTimer<=0){arrow();state.arrowTimer=fireInt(p)}
@@ -1669,7 +1714,7 @@ else{
 ctx.restore()}
 
 // ---- 보스 ----
-const minion=(x,y)=>({x,y,type:"blob",ph:rand(0,6.28),r:10,speed:62,hp:1,maxHp:1,damage:10,color:"#9aa0ac",hit:0,bladeCD:0});
+const minion=(x,y)=>({x,y,type:"blob",minion:true,ph:rand(0,6.28),r:10,speed:62,hp:1,maxHp:1,damage:10,color:"#9aa0ac",hit:0,bladeCD:0});
 function spawnBoss(n){
 if(state.enemies.some(e=>e.boss))return false;
 if(n==="witch")return spawnWitch();if(n==="mapboss")return spawnMapBoss();
@@ -2200,6 +2245,9 @@ if(b)drawBossBar(b);
 const n=state.banner;
 if(n&&n.t>0){ctx.globalAlpha=Math.min(1,n.t);ctx.font="bold 28px monospace";ctx.textAlign="center";ctx.fillStyle="#2a0a10";ctx.fillText(n.text,W/2+2,122);ctx.fillStyle="#ffd54a";ctx.fillText(n.text,W/2,120);ctx.textAlign="left";ctx.globalAlpha=1}}
 
+/* ===== 보스전 길이 조절: 보스가 나온 지 after초가 지나면 초당 per만큼 약점이 드러나 받는 피해가 늘어요 (최대 +max) ===== */
+const BOSS_TIME={after:60,per:.02,max:1.5};
+function bossExpose(e){if(e.bornT==null)e.bornT=state.time;const t=state.time-e.bornT-BOSS_TIME.after;return t>0?1+Math.min(BOSS_TIME.max,t*BOSS_TIME.per):1}
 /* ===== 보스 체력바: 이름 · 남은 체력 % · 방금 깎인 양(흰 잔상) · 2페이즈 눈금(50%) · 마녀 보호막 ===== */
 const NO_PH2=new Set(["king","lord"]);
 function drawBossBar(b){const w=Math.min(360,W-120),x=Math.round((W-w)/2),y=H-36,r=Math.max(0,Math.min(1,b.hp/b.maxHp)),t=state.time;
@@ -2212,7 +2260,7 @@ function drawBossBar(b){const w=Math.min(360,W-120),x=Math.round((W-w)/2),y=H-36
  if(shield){ctx.globalAlpha=.45+.2*Math.sin(t*6);ctx.fillStyle="#7affe0";ctx.fillRect(x,y,Math.round(w*r),12);ctx.globalAlpha=1}
  if(!NO_PH2.has(b.type)&&!ph2){ctx.fillStyle="#f2e8cf";ctx.fillRect(x+Math.round(w/2)-1,y-2,2,16)}
  ctx.font="bold 12px monospace";ctx.textAlign="left";ctx.fillStyle=shield?"#7affe0":"#f2e8cf";ctx.fillText((shield?"🛡 ":"☠ ")+(bossName(b.type)||BOSS_FALLBACK(b)),x,y-6);
- ctx.textAlign="right";ctx.fillStyle=ph2||r<.25?"#ff8a7a":"#f2e8cf";ctx.fillText((ph2?tx("2페이즈 · ","Phase 2 · "):"")+(r>0&&r<.01?"<1":Math.ceil(r*100))+"%",x+w,y-6);
+ ctx.textAlign="right";ctx.fillStyle=ph2||r<.25?"#ff8a7a":"#f2e8cf";const ex=bossExpose(b);ctx.fillText((ex>1?"🎯 "+tx("약점 +","Weak +")+Math.round((ex-1)*100)+"% · ":"")+(ph2?tx("2페이즈 · ","Phase 2 · "):"")+(r>0&&r<.01?"<1":Math.ceil(r*100))+"%",x+w,y-6);
  ctx.textAlign="left"}
 const BOSS_FALLBACK=b=>tx("보스","Boss");
 // ---- 맵 (한 번만 그려서 캐시) ----
@@ -2708,7 +2756,7 @@ function grantRelic(x,y){
 const XP_RULE={killMul:1,decayPerLv:.0001,minRate:.1,growth:1.12,add:2}; // 경험치 패치: killMul 4 → 1 (획득량 1/4 · Lv20은 약 4~7분, Lv40은 약 8~12분)
 const xpLevelRate=()=>Math.max(XP_RULE.minRate,1-XP_RULE.decayPerLv*((state.level||1)-1));
 const nextNeed=n=>Math.ceil(n*XP_RULE.growth+XP_RULE.add);
-function xpGain(v){state.xpFrac=(state.xpFrac||0)+v*XP_RULE.killMul*xpLevelRate()*(state.p.xpMul||1);const n=Math.floor(state.xpFrac);state.xpFrac-=n;xp(n)}
+function xpGain(v){state.xpFrac=(state.xpFrac||0)+v*XP_RULE.killMul*xpLevelRate()*(state.p.xpMul||1)*(state.mode==="tower"?1:earlyXp())*(state.ev&&state.ev.xp||1);const n=Math.floor(state.xpFrac);state.xpFrac-=n;xp(n)}
 
 /* ================= 무기 진화 (강화 조합) =================
    need: 강화 id → 필요한 선택 횟수. 모두 채우면 그 판 동안 상위 무기로 진화 (한 번만)
@@ -2863,13 +2911,13 @@ drawEb();
 if(p.invuln<=0||Math.floor(state.time*14)%2===0)drawPlayer(p);
 drawFx();skDrawOver();
 for(const q of state.particles){ctx.globalAlpha=Math.max(0,q.life/q.max);ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,q.size,q.size)}ctx.globalAlpha=1;
-if(settings.fireflies)drawFlies();drawDark();drawDmgNums();ctx.restore();
+if(settings.fireflies)drawFlies();drawDark();evDraw();drawDmgNums();ctx.restore();
 if(settings.vignette)ctx.drawImage(vig,0,0);
 {const r=state.next?Math.min(1,state.xp/state.next):0,w=Math.round(W*r);ctx.fillStyle="#0b1510";ctx.fillRect(0,0,W,12);ctx.fillStyle="#3a3416";ctx.fillRect(0,0,W,10);ctx.fillStyle="#ffd54a";ctx.fillRect(0,0,w,10);ctx.fillStyle="#fff1a8";ctx.fillRect(0,0,w,3);ctx.fillStyle="#6b5a1e";ctx.fillRect(0,10,W,2);ctx.fillStyle="#0b1510";for(let x=W/10;x<W;x+=W/10)ctx.fillRect(Math.round(x),0,2,10);if(state.level){ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillStyle="#0b1510";ctx.fillText(`LV ${state.level}`,W/2+1,43);ctx.fillStyle="#ffe58a";ctx.fillText(`LV ${state.level}`,W/2,42);ctx.textAlign="left"}}
 {const mh=state.p.maxHp||100,hp=Math.max(0,state.p.hp??mh),w=Math.round(W*hp/mh),t=`${Math.ceil(hp)} / ${mh}`+(state.p.charId==="zhuque"&&!state.p.revived&&!state.p.noRevive?tx(" · ✦불사"," · ✦Undying"):"")+(state.p.charId==="hyunmu"?tx(" · 결계 "," · Barrier ")+(state.p.bar||0):"");ctx.fillStyle="#3a1218";ctx.fillRect(0,12,W,14);ctx.fillStyle="#e0526a";ctx.fillRect(0,12,w,14);ctx.fillStyle="#ff9aa8";ctx.fillRect(0,12,w,3);ctx.fillStyle="#5e2430";ctx.fillRect(0,26,W,2);ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#2a0a10";ctx.fillText(t,W/2+1,23);ctx.fillStyle="#fff";ctx.fillText(t,W/2,22);ctx.textAlign="left"}
-drawBossUI();if(state.mode==="tower")drawFloorUI();else{ctx.fillStyle="#0b1510aa";ctx.fillRect(12,34,112,30);ctx.fillStyle="#e7f1df";ctx.font="bold 13px monospace";ctx.fillStyle=state.bossNight?"#ff9aa8":"#e7f1df";ctx.fillText(state.rush?`ROUND ${Math.min(RUSH.order.length,(state.rushI||0)+1)}/${RUSH.order.length}`:`NIGHT ${String(state.night).padStart(2,"0")}`,22,50);ctx.fillStyle="#1d2b22";ctx.fillRect(22,55,92,4);ctx.fillStyle=state.bossNight?"#e0526a":"#ffd54a";ctx.fillRect(22,55,Math.round(92*Math.min(1,(state.nightT||0)/NIGHT_LEN)),4)}ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillText(`${state.enemies.length} HOSTILES`,W-130,51);
+drawBossUI();if(state.mode==="tower")drawFloorUI();else{ctx.fillStyle="#0b1510aa";ctx.fillRect(12,34,112,30);ctx.fillStyle="#e7f1df";ctx.font="bold 13px monospace";ctx.fillStyle=state.bossNight?"#ff9aa8":"#e7f1df";ctx.fillText(state.rush?`ROUND ${Math.min(RUSH.order.length,(state.rushI||0)+1)}/${RUSH.order.length}`:`NIGHT ${String(state.night).padStart(2,"0")}`,22,50);ctx.fillStyle="#1d2b22";ctx.fillRect(22,55,92,4);ctx.fillStyle=state.bossNight?"#e0526a":"#ffd54a";ctx.fillRect(22,55,Math.round(92*Math.min(1,(state.nightT||0)/nightLen(state.night))),4)}ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillText(`${state.enemies.length} HOSTILES`,W-130,51);
 if(state.diff==="hard"){const bx=state.mode==="tower"?178:130;ctx.fillStyle="#2a060cdd";ctx.fillRect(bx,34,48,16);ctx.strokeStyle="#ff4a5a";ctx.lineWidth=1;ctx.strokeRect(bx+.5,34.5,47,15);ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#ff8a94";ctx.fillText("HARD",bx+24,46);ctx.textAlign="left"}
-drawChestUI();if(settings.minimap)drawMinimap();drawFps();
+drawChestUI();if(settings.minimap)drawMinimap();drawFps();evHud();
 if(state.paused&&!state.choosing){ctx.fillStyle="#07100bb0";ctx.fillRect(0,0,W,H);ctx.fillStyle="#f2e8cf";ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText("PAUSED",W/2,H/2);ctx.textAlign="left"}
 if(state.flash>0){ctx.globalAlpha=Math.min(1,state.flash)*(settings.calmFlash?.2:1);ctx.fillStyle=state.flashC||"#fff";ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}if(sk>0)ctx.restore()
 }
@@ -2922,7 +2970,7 @@ function html(){const s=state,R=s.rs;if(!R)return"";const t=Math.max(1,s.time);
 function into(anchor,id){if(!anchor)return;let el=document.getElementById(id);if(!el){el=document.createElement("div");el.id=id;anchor.insertAdjacentElement("afterend",el)}el.innerHTML=html()}
 return{over(){into(ui.finalStats,"runReport")},ending(){into($("endingStats"),"runReportEnd")},html}})();
 function end(){state.dead=true;state.paused=true;ui.finalStats.textContent=tx(`생존 시간 ${fmtTime(state.time)} · 처치 ${state.kills} · 레벨 ${state.level}`,`Time ${fmtTime(state.time)} · Kills ${state.kills} · Level ${state.level}`);if(state.mode==="tower")ui.finalStats.textContent+=` · ${tx("도달","Reached")} ${state.floor}F`;if(state.diff==="hard")ui.finalStats.textContent+=" · HARD";runReport.over();ui.over.classList.remove("hidden")}
-function loop(now){let dt=Math.min((now-lastTime)/1000,.033);lastTime=now;update(dt);rec.tick(dt);render();raf=requestAnimationFrame(loop)}
+function loop(now){let dt=Math.min((now-lastTime)/1000,.033);lastTime=now;if(state&&state.hyper){const h=dt*HYPER.speed/2;update(h);update(h)}else update(dt);rec.tick(dt);render();raf=requestAnimationFrame(loop)}
 /* ================= TITLE SCREEN ================= */
 const TW=384,TH=240,tg=$("titleCanvas").getContext("2d");tg.imageSmoothingEnabled=false;
 const tpath=t=>({x:316-Math.pow(t,.9)*290+Math.sin(t*5.5)*14*(1-t*.4),y:158+t*82});
@@ -3679,9 +3727,12 @@ const inPlay=()=>!!(state&&state.p&&state.p.charId!==undefined&&!document.body.c
 const bossLock=()=>!!(state&&(state.mode==="tower"||state.bossNight||state.enemies.some(e=>e.boss)));
 let lastSkip=0;
 /* 스킵한 NIGHT의 남은 시간 동안 원래 나왔을 적의 수 (출현 간격 공식을 그대로 따라 계산) */
-const SKIP_FLUSH=6; // 스킵으로 밀린 적을 몇 초에 걸쳐 내보낼지
+const SKIP_ON_EARLY=false,HYPER={speed:1.5,coin:1};
+{const st=document.createElement("style");st.textContent="#skipTop,#skipKeyButton,[data-i18n=\"hSkip\"],[data-i18n=\"hSkipT\"]{display:none!important}";if(!SKIP_ON_EARLY)document.head.appendChild(st)} // 하이퍼 모드: 게임 속도 배율 · 클리어 보상 코인 추가
+const SKIP_ON=false,SKIP_FLUSH=6; // SKIP_ON: 웨이브 스킵 사용 여부 (스킵 없이 NIGHT를 꼬박 버티는 게 기본)
+ // 스킵으로 밀린 적을 몇 초에 걸쳐 내보낼지
 function skipBacklog(){const rem=Math.max(0,NIGHT_LEN-state.nightT);let acc=Math.max(0,state.spawn),n=0;while(acc<=rem&&n<5000){n++;acc+=Math.max(.25,1.2-(state.time+acc)*.007)/SPAWN_MUL*spawnGapMul()}return n}
-function skipWave(){
+function skipWave(){if(!SKIP_ON)return;
  if(!inPlay()||state.dead||state.won||state.win||state.choosing||state.paused)return;
  if(state.mode==="tower"){state.banner={text:tx("탑에서는 스킵할 수 없어요!","You can't skip in the tower!"),t:2};return}
  if(bossLock()){state.banner={text:tx("보스전 중에는 웨이브를 스킵할 수 없어요!","You can't skip waves during a boss fight!"),t:2};return}
@@ -4073,7 +4124,7 @@ easyClears:()=>Math.max(0,(sv.total.wins||0)-(sv.total.winsHard||0)),
 floorEasy:()=>Math.max(sv.best.floorEasy||0,(sv.best.floor||0)>(sv.best.floorHard||0)?(sv.best.floor||0):0),
 towerOpen:()=>api.easyClears()>0,storyHardOpen:()=>api.easyClears()>0,towerHardOpen:()=>api.floorEasy()>TOWER_HARD_UNLOCK,
  spend(n){if(n>0&&sv.coins>=n){sv.coins-=n;dirty=true;save();refreshCoin();return true}return false},
- clear(){if(window.__qAdd&&state&&state.mode!=="tower")window.__qAdd("clear",1);lastGain=COIN_PER_CLEAR+(state.diff==="hard"?COIN_RULE.hardBonus:0);sv.coins+=lastGain;sv.coinsEarned+=lastGain;refreshCoin();sv.total.wins++;{const cid=state.p&&state.p.charId;if(cid)sv.clearBy[cid]=(sv.clearBy[cid]||0)+1}if(state.diff==="hard")sv.total.winsHard=(sv.total.winsHard||0)+1;const c=Math.round(state.time);if(!sv.best.clear||c<sv.best.clear)sv.best.clear=c;dirty=true;check();save()}};
+ clear(){if(window.__qAdd&&state&&state.mode!=="tower")window.__qAdd("clear",1);lastGain=COIN_PER_CLEAR+(state.diff==="hard"?COIN_RULE.hardBonus:0)+(state.hyper?HYPER.coin:0);sv.coins+=lastGain;sv.coinsEarned+=lastGain;refreshCoin();sv.total.wins++;{const cid=state.p&&state.p.charId;if(cid)sv.clearBy[cid]=(sv.clearBy[cid]||0)+1}if(state.diff==="hard")sv.total.winsHard=(sv.total.winsHard||0)+1;const c=Math.round(state.time);if(!sv.best.clear||c<sv.best.clear)sv.best.clear=c;dirty=true;check();save()}};
 window.addEventListener("pagehide",save);document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});
 setTimeout(()=>{try{check()}catch(_){}},1500); // 새로 생긴 업적을 기존 기록으로 바로 확인
 /* ---- 타이틀 UI ---- */
@@ -4291,7 +4342,7 @@ let tab="base";const bar=document.createElement("div");bar.className="ht-tabs";g
 const li=a=>"<ul>"+a.map(x=>"<li"+(x[1]?' class="'+x[1]+'"':"")+">"+x[0]+"</li>").join("")+"</ul>";
 const card=(h3,body,wide)=>'<div class="howto-card'+(wide?" wide":"")+'"><h3>'+h3+"</h3>"+body+"</div>";
 function base(){const sk=keyName(settings.skipKey||"n"),tk=keyName(settings.titleKey||"t");
- return card(tx("조작","Controls"),li([[tx("<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 이동","<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move"),"kb-only"],[tx("공격은 <b>자동</b>으로 나가요","Attacks fire <b>automatically</b>")],[tx("<kbd>P</kbd> 일시정지 (지금 빌드 확인) · <kbd>F</kbd> 전체화면","<kbd>P</kbd> pause (see your build) · <kbd>F</kbd> fullscreen"),"kb-only"],[tx("<kbd>"+sk+"</kbd> 웨이브 스킵 · <kbd>"+tk+"</kbd> 타이틀로","<kbd>"+sk+"</kbd> skip wave · <kbd>"+tk+"</kbd> back to title"),"kb-only"],[tx("레벨업 때 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 선택 · <kbd>R</kbd> 다시 뽑기","On level-up: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to pick · <kbd>R</kbd> to reroll"),"kb-only"],[tx("타이틀에서 <kbd>M</kbd> 배경(맵) 바꾸기","<kbd>M</kbd> on the title screen changes the map"),"kb-only"],[tx("<b>화면을 누르고 드래그</b>하면 가상 조이스틱","<b>Press and drag</b> for a virtual joystick"),"touch-only"],[tx("오른쪽 위 <b>⏸</b> 일시정지 · <b>⏭</b> 스킵","Top right: <b>⏸</b> pause · <b>⏭</b> skip"),"touch-only"]]))
+ return card(tx("조작","Controls"),li([[tx("<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 이동","<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move"),"kb-only"],[tx("공격은 <b>자동</b>으로 나가요","Attacks fire <b>automatically</b>")],[tx("<kbd>P</kbd> 일시정지 (지금 빌드 확인) · <kbd>F</kbd> 전체화면","<kbd>P</kbd> pause (see your build) · <kbd>F</kbd> fullscreen"),"kb-only"],[tx("<kbd>"+tk+"</kbd> 타이틀로","<kbd>"+tk+"</kbd> back to title"),"kb-only"],[tx("레벨업 때 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 선택 · <kbd>R</kbd> 다시 뽑기","On level-up: <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to pick · <kbd>R</kbd> to reroll"),"kb-only"],[tx("타이틀에서 <kbd>M</kbd> 배경(맵) 바꾸기","<kbd>M</kbd> on the title screen changes the map"),"kb-only"],[tx("<b>화면을 누르고 드래그</b>하면 가상 조이스틱","<b>Press and drag</b> for a virtual joystick"),"touch-only"],[tx("오른쪽 위 <b>⏸</b> 일시정지 · <b>⏭</b> 스킵","Top right: <b>⏸</b> pause · <b>⏭</b> skip"),"touch-only"]]))
  +card(tx("목표","Goal"),li([[tx("적을 피하며 오래 살아남기","Survive as long as you can")],[tx("불씨 조각 <span class=\"gem\"></span> 을 모아 레벨업 · 강화 3개 중 1개 선택","Collect ember shards <span class=\"gem\"></span> to level up and pick 1 of 3 upgrades")],[tx("캐릭터마다 <b>고유 스킬</b>이 달라요","Every character has its own <b>unique skills</b>")],[tx("NIGHT 50의 최종 보스를 쓰러뜨리면 클리어","Defeat the final boss on NIGHT 50 to clear")]]))
  +card(tx("생존 팁","Tips"),li([[tx("10 NIGHT마다 <b>보스</b>, N45에는 <b>혼등의 마녀</b>가 나타나요.","A <b>boss</b> appears every 10 NIGHTs, and the <b>Lantern Witch</b> on N45.")],[tx("계속 움직이며 적을 한쪽으로 모으세요. 흡수 범위를 늘리면 레벨업이 빨라져요.","Keep moving and herd foes to one side. More pickup range = faster level-ups.")],[tx("<b>제단</b> 위에 5초 서 있으면 능력치 하나를 올릴 수 있어요. <b>보물 상자</b>는 오래 가는 보너스를 줘요. 상자는 적을 처치해 봉인을 풀어야 열리고, 열수록 더 많이 처치해야 해요.","Stand on an <b>altar</b> for 5s to raise a stat. <b>Treasure chests</b> give lasting bonuses — defeat foes to break their seal; each chest needs more kills than the last.")],[tx("특정 강화를 함께 모으면 <b>무기 진화</b>가 일어나요 (레벨업 카드에 조합이 표시돼요).","Collect certain upgrades together for a <b>weapon evolution</b> (combos show on the cards).")],[tx("클리어하면 <b>클리어 코인</b>을 얻어요. 캐릭터 구매와 <b>강화 상점</b>(영구 성장)에 써요.","Clearing earns <b>clear coins</b> for new characters and the <b>upgrade shop</b> (permanent growth).")],[tx("본편을 클리어하면 <b>마법의 탑</b>이 열려요. 5층마다 수문장, 100층에 전설의 용이 기다려요.","Clearing the story opens the <b>Magic Tower</b>: a Warden every 5 floors, a legendary dragon on floor 100.")]]),true)}
 function charsTab(){return'<div class="howto-card wide"><h3>'+tx("캐릭터","Characters")+'</h3>'+chars.list().map(c=>{const el2=CHAR_ELEM[c.id]&&ELEM[CHAR_ELEM[c.id]],own=chars.owned(c.id),T=c.id==="ignis"?IGN_EVO:CHAR_EVO[c.id];
@@ -4896,6 +4947,14 @@ state={time:0,paused:true,dead:false,p:{x:WW/2,y:WH/2,r:10},enemies:[],arrows:[]
  // 도감은 기록과 업적 창 안으로
  const cx=$("codexButton"),rp=$("recordsPanel");if(cx&&rp){const acts=rp.querySelector(".panel-actions");cx.className="primary-button rc-codex";acts.insertBefore(cx,acts.firstChild)}
  function relang(){play.textContent=tx("플레이","Play");setTimeout(()=>{if(window.__questRelang)window.__questRelang()},0);story.textContent=tx("스토리","Story");pn.querySelector(".pl-h").textContent=tx("플레이","Play");pn.querySelector("[data-pl-close]").textContent=tx("돌아가기","Back");pn.setAttribute("aria-label",tx("플레이","Play"));if(cx)cx.textContent="📖 "+tx("도감","Codex")}
+ // ⚡ 하이퍼 모드 켜기/끄기 (스토리를 한 번 클리어하면 열려요)
+ const hy=document.createElement("button");hy.type="button";hy.id="hyperButton";hy.className="menu-btn pl-hyper";list.appendChild(hy);
+ const hyCss=document.createElement("style");hyCss.textContent="#playPanel .pl-hyper{grid-column:1/-1;font-size:.85em!important;letter-spacing:0!important}#playPanel .pl-hyper.on{background:#3a2a06!important;border-color:#ffd54a!important;color:#ffd54a!important;box-shadow:0 0 12px #ffd54a55!important}";document.head.appendChild(hyCss);
+ const hyOpen=()=>dbg.on||rec.easyClears()>0;
+ function hyPaint(){hy.style.display=hyOpen()?"":"none";hy.classList.toggle("on",!!settings.hyper);hy.textContent="⚡ "+tx("하이퍼 모드: ","Hyper mode: ")+(settings.hyper?tx("켜짐","ON"):tx("꺼짐","OFF"))+"  ("+tx(HYPER.speed+"배속 · 클리어 코인 +"+HYPER.coin,"x"+HYPER.speed+" speed · +"+HYPER.coin+" clear coin")+")"}
+ hy.addEventListener("click",()=>{settings.hyper=!settings.hyper;saveSettings();hyPaint()});hy.addEventListener("mouseenter",()=>hy.focus({preventScroll:true}));
+ const _rl=relang;relang=function(){_rl();hyPaint()};
+ if(typeof MutationObserver==="function")new MutationObserver(()=>{if(!pn.classList.contains("hidden"))hyPaint()}).observe(pn,{attributes:true,attributeFilter:["class"]});
  relang();window.__menuRelang=relang})();
 
 
@@ -5426,7 +5485,7 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
   if(gp.buttons.some(x=>x&&x.pressed)||m>DEAD)active=true;
   if(playing()){if(focusEl){focusEl.classList.remove("pad-focus");focusEl=null}
    if(m>DEAD){const k=Math.min(1,(m-DEAD)/(1-DEAD))/m;pad.on=true;pad.x=ax*k;pad.y=ay*k}else{pad.on=false;pad.x=pad.y=0}
-   if(down(9))key("p");if(down(8)&&settings.skipKey)key(settings.skipKey);if(down(1))key("Escape")}
+   if(down(9))key("p");if(down(1))key("Escape")}
   else{pad.on=false;pad.x=pad.y=0;
    const dir=m>.5?(Math.abs(ax)>Math.abs(ay)?(ax<0?"left":"right"):(ay<0?"up":"down")):null;
    if(dir){if(held.dir!==dir){held={dir,t:REP0};move(dir)}else{held.t-=dt;if(held.t<=0){held.t=REP;move(dir)}}}else held.dir=null;
@@ -5466,7 +5525,7 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
  function relang(){for(const b of tabs.children)b.textContent=tx(T[b.dataset.st][0],T[b.dataset.st][1]);
   for(const k in NEW){const r=rows[k];r.querySelector("strong").textContent=tx(NEW[k][0],NEW[k][1]);r.querySelector("small").textContent=tx(NEW[k][2],NEW[k][3])}
   wipe.querySelector("strong").textContent=tx("모든 데이터 지우기","Erase all data");wipe.querySelector("small").textContent=tx("진행을 모두 지우고 처음부터 시작해요 (로그인 중이면 클라우드 세이브도 비워요)","Erase all progress and start fresh (also clears your cloud save if signed in)");
-  pad.innerHTML=tx("<b>🎮 게임패드</b> (Xbox · PlayStation · 스위치 프로)<br>왼쪽 스틱 / 십자키 이동 · <kbd>A</kbd> 선택 · <kbd>B</kbd> 뒤로 · <kbd>Y</kbd> 강화 다시 뽑기 · <kbd>START</kbd> 일시정지 · <kbd>SELECT</kbd> 웨이브 스킵<br><b>⌨ 키보드</b> WASD / 방향키 이동 · <kbd>P</kbd> 일시정지 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 강화 선택 · <kbd>R</kbd> 다시 뽑기 · <kbd>F</kbd> 전체화면 · <kbd>M</kbd> 맵 바꾸기 (타이틀)","<b>🎮 Gamepad</b> (Xbox · PlayStation · Switch Pro)<br>Left stick / D-pad move · <kbd>A</kbd> select · <kbd>B</kbd> back · <kbd>Y</kbd> reroll · <kbd>START</kbd> pause · <kbd>SELECT</kbd> wave skip<br><b>⌨ Keyboard</b> WASD / arrows move · <kbd>P</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pick upgrade · <kbd>R</kbd> reroll · <kbd>F</kbd> fullscreen · <kbd>M</kbd> change map (title)");
+  pad.innerHTML=tx("<b>🎮 게임패드</b> (Xbox · PlayStation · 스위치 프로)<br>왼쪽 스틱 / 십자키 이동 · <kbd>A</kbd> 선택 · <kbd>B</kbd> 뒤로 · <kbd>Y</kbd> 강화 다시 뽑기 · <kbd>START</kbd> 일시정지<br><b>⌨ 키보드</b> WASD / 방향키 이동 · <kbd>P</kbd> 일시정지 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 강화 선택 · <kbd>R</kbd> 다시 뽑기 · <kbd>F</kbd> 전체화면 · <kbd>M</kbd> 맵 바꾸기 (타이틀)","<b>🎮 Gamepad</b> (Xbox · PlayStation · Switch Pro)<br>Left stick / D-pad move · <kbd>A</kbd> select · <kbd>B</kbd> back · <kbd>Y</kbd> reroll · <kbd>START</kbd> pause<br><b>⌨ Keyboard</b> WASD / arrows move · <kbd>P</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pick upgrade · <kbd>R</kbd> reroll · <kbd>F</kbd> fullscreen · <kbd>M</kbd> change map (title)");
   syncSettings()}
  relang();show(settings.setTab);
  const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()};
