@@ -44,7 +44,17 @@ const TOWER_HARD_UNLOCK=100; // 마법의 탑 하드 해금: 이지에서 이 �
    하드는 이 배율에 더해 플레이어 디버프(HARD)가 따로 걸려요 */
 const ENEMY_UP={easy:{hp:1.8,bossHp:1.5,dmg:1.6,spd:1.12,spawn:.65},hard:{hp:1.15,bossHp:1.1,dmg:1.1,spd:1.03,spawn:.9}};
 const EASY_UP=ENEMY_UP.easy,upT=()=>ENEMY_UP[state&&state.diff==="hard"?"hard":"easy"],spawnGapMul=()=>upT().spawn*(dailyRun&&DAILY_MODS[dailyRun.mod].gap||1)*(state&&state.endless&&state.night>50?Math.max(ENDLESS.gapMin,1-(state.night-50)*ENDLESS.gapPer):1)*(state&&state.tutSlow?1.8:1);
-function easyScale(){const U=upT();for(const e of state.enemies)if(!e.ez){e.ez=1;e.xb=e.maxHp/(e.hpMul||1);const m=e.boss?U.bossHp:U.hp;e.hp*=m;e.maxHp=(e.maxHp||e.hp/m)*m;if(e.speed)e.speed*=U.spd;if(dailyRun)dailyMod(e);if(state.endless&&state.night>50&&!e.boss)endlessMod(e)}}
+/* ===== 스토리 NIGHT 성장: NIGHT가 오를수록 일반 몹이 단단해지고 아파져요 (마법의 탑 · 보스 러시는 제외) — 숫자만 바꿔서 조절하세요 =====
+   체력 배율 = 1 + (NIGHT-1)×hpLin + (NIGHT-1)²×hpQuad   (NIGHT 10 ≈ 1.9배 · 25 ≈ 4배 · 50 ≈ 9.7배)
+   공격 배율 = 1 + (NIGHT-1)×dmg                          (NIGHT 25 ≈ 2배 · 50 ≈ 3배)
+   정예 몹: eliteFrom NIGHT부터 일정 확률로 체력 3배 · 공격 1.5배 · 크기 1.3배 (최대 eliteMax)
+   보스: NIGHT마다 bossHp만큼 체력이 더 늘어나요 (보스는 이미 순서마다 강해져서 지금은 0) · 마녀의 등불처럼 보스에 딸린 것은 그대로 */
+const STORY_DIFF={hpLin:.08,hpQuad:.002,dmg:.04,eliteFrom:10,elitePer:.005,eliteMax:.15,bossHp:0};
+function storyScale(e){if(e.owner||e.type==="lantern")return;const n=Math.min(50,state.night||1)-1;if(e.boss){const m=1+n*STORY_DIFF.bossHp;e.hp*=m;e.maxHp*=m;return}
+ const hm=1+n*STORY_DIFF.hpLin+n*n*STORY_DIFF.hpQuad,dm=1+n*STORY_DIFF.dmg;let el=1,ed=1;
+ if(!e.elite&&state.night>=STORY_DIFF.eliteFrom&&Math.random()<Math.min(STORY_DIFF.eliteMax,(state.night-STORY_DIFF.eliteFrom+1)*STORY_DIFF.elitePer)){e.elite=true;el=3;ed=1.5;e.r=(e.r||10)*1.3}
+ e.hp*=hm*el;e.maxHp*=hm*el;if(e.damage)e.damage=Math.round(e.damage*dm*ed);if(e.shot)e.shot*=dm*ed}
+function easyScale(){const U=upT();for(const e of state.enemies)if(!e.ez){e.ez=1;e.xb=e.maxHp/(e.hpMul||1);if(state.mode!=="tower"&&!state.rush&&!e.mkid)storyScale(e);const m=e.boss?U.bossHp:U.hp;e.hp*=m;e.maxHp=(e.maxHp||e.hp/m)*m;if(e.speed)e.speed*=U.spd;if(dailyRun)dailyMod(e);if(state.endless&&state.night>50&&!e.boss)endlessMod(e)}}
 const HARD={hp:.7,atk:.75,dmgTaken:1.25,spd:.95,rate:1.1,pick:.8,xp:.7,heal:.5}; // 최대 체력 · 공격력 · 받는 피해 · 이동 속도 · 공격 간격 · 흡수 범위 · 경험치 · 회복량 (배율) + 캐릭터 패시브 비활성화
 const dbg={on:false,god:false,nomob:false};
 /* ===== 모바일 터치 조작 (가상 조이스틱) ===== */
@@ -297,7 +307,7 @@ function skTick(dt){const p=state.p;if(!p||state.dead)return;const id=p.charId,A
     if(p.ascT<=0){p.ascT=0;p.ascS=1}}
    else{p.ascCD=(p.ascCD==null?6:p.ascCD)-dt;if(p.ascCD<=0){p.ascCD=Math.max(8,N.cd-N.per*(l-1));p.ascT=N.time;p.ascS=N.spd;state.flash=.4;state.flashC="#bfe8ff";state.banner={text:tx("청룡 승천!","Cheongryong ascends!"),t:1.2};S("thunder")}}}}
  if(id==="hwangryong"){
-  for(const f of state.fx){if(f.type!=="wley")continue;if(p.ev_hw){f.rt-=dt;if(f.rt<=0){f.rt=.5;f.hit.clear()}}const N=SKN.w_ley,dx=f.x2-f.x1,dy=f.y2-f.y1,L2=dx*dx+dy*dy||1;for(const e of state.enemies){if(f.hit.has(e)||!live(e))continue;let u=((e.x-f.x1)*dx+(e.y-f.y1)*dy)/L2;u=Math.max(0,Math.min(1,u));const qx=f.x1+dx*u,qy=f.y1+dy*u;if((e.x-qx)**2+(e.y-qy)**2<(N.w+e.r)**2){f.hit.add(e);hurt(e,AD*N.dmg*(1+.3*(f.l-1)),"#ffe070","w_ley")}}}
+  for(const f of state.fx){if(f.type!=="wley")continue;if(p.ev_hw){f.rt-=dt;if(f.rt<=0){f.rt=.5;f.hit.clear()}}const N=SKN.w_ley,dx=f.x2-f.x1,dy=f.y2-f.y1,L2=dx*dx+dy*dy||1;for(const e of state.enemies){if(f.hit.has(e)||!live(e))continue;let u=((e.x-f.x1)*dx+(e.y-f.y1)*dy)/L2;u=Math.max(0,Math.min(1,u));const qx=f.x1+dx*u,qy=f.y1+dy*u;if((e.x-qx)**2+(e.y-qy)**2<(N.w+e.r)**2){f.hit.add(e);hurt(e,AD*N.dmg*(1+.3*(f.l-1))*(e.boss?.3:1),"#ffe070","w_ley")}}}
   if(skL(p,"w_desc")){const N=SKN.w_desc,l=skL(p,"w_desc");p.descT=(p.descT==null?8:p.descT)-dt;
    if(p.descT<=0){p.descT=Math.max(10,N.cd-N.per*(l-1));const dir=Math.random()<.5?1:-1;state.fx.push({type:"wdesc",x0:cam.x+(dir>0?-260:W+260),x1:cam.x+(dir>0?W+260:-260),y:cam.y+H/2,dir,life:N.time,max:N.time,hit:new Set()});state.banner={text:tx("황룡 강림!","Hwangryong descends!"),t:1.3};state.shake=Math.max(state.shake||0,6);S("thunder")}
    for(const f of state.fx){if(f.type!=="wdesc")continue;const k=1-f.life/f.max,hx=f.x0+(f.x1-f.x0)*k;for(const e of state.enemies){if(f.hit.has(e)||!live(e))continue;if(Math.abs(e.x-hx)<44){f.hit.add(e);hurt(e,AD*N.dmg*(1+.5*(l-1)),"#ffe070","w_desc");if(e.hp>0){hwMark(e,"earth");const pool=["blaze","water","wind","thunder"];for(let i=0;i<N.marks;i++)hwMark(e,pool[(Math.random()*4)|0])}}}}}}}
@@ -599,7 +609,8 @@ $("pauseTop").addEventListener("click",e=>{e.currentTarget.blur();pause()});
 ui.pause.addEventListener("click",()=>pause());
 $("startButton").addEventListener("click",e=>diffUI.open("story",e.currentTarget));$("restartButton").addEventListener("click",reset);$("restartTop").addEventListener("click",e=>{e.currentTarget.blur();if(state&&state.p&&!state.dead&&!state.won&&state.time>0){quitUI.open("restart");return}reset()});
 /* 몹 스폰 배율(기본 대비 몇 배) / 동시에 존재할 수 있는 최대 몹 수 */
-const SPAWN_MUL=4.5,MAX_ENEMIES=500; // 밸런스 패치: 스폰 1.5배 (예전 3 / 400)
+const SPAWN_MUL=4.5,MAX_ENEMIES=500,BOSS_NIGHT_GAP=1.7; // BOSS_NIGHT_GAP: 보스전 중에는 졸개가 이 배율만큼 덜 자주 나와요 (보스에 집중)
+ // 밸런스 패치: 스폰 1.5배 (예전 3 / 400)
 function spawnEnemy(){
 let side=Math.floor(Math.random()*4),x=side===0?cam.x-20:side===1?cam.x+W+20:rand(cam.x,cam.x+W),y=side===2?cam.y-20:side===3?cam.y+H+20:rand(cam.y,cam.y+H);
 if(side<2)y=rand(cam.y,cam.y+H);else x=rand(cam.x,cam.x+W);
@@ -766,7 +777,10 @@ else{ctx.lineJoin="round";for(const [w,c,al] of [[8,"#ff9a4a",.35],[3,"#f6ffd0",
 for(const q of f.pts){ctx.globalAlpha=fade*.9;ctx.fillStyle="#ffe0a0";ctx.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3)}
 const end=f.pts[f.pts.length-1];ctx.globalAlpha=fade*.5;ctx.fillStyle="#ffcf6a";ctx.beginPath();ctx.arc(end.x,end.y,8+t*14,0,Math.PI*2);ctx.fill()}}
 ctx.globalAlpha=1}
-function arrow(){let p=state.p,t=nearest();if(!t)return;let dx=t.x-p.x,dy=t.y-p.y,d=Math.hypot(dx,dy)||1;
+function arrow(){let p=state.p,t=nearest();if(!t)return;
+ // 근접 캐릭터(현무 채찍)는 사거리 안에 보스가 있으면 졸개보다 보스를 먼저 노려요 — 보스전이 너무 길어지지 않게
+ if(p.charId==="hyunmu"){const R=(p.whipLen||96)*(p.stance?SKN.h_stance.reach:1)+6;for(const e of state.enemies)if(e.boss&&!e.ghost&&e.hp>0&&inMap(e)&&Math.hypot(e.x-p.x,e.y-p.y)<=R+e.r){t=e;break}}
+ let dx=t.x-p.x,dy=t.y-p.y,d=Math.hypot(dx,dy)||1;
 if(p.charId==="imugi"){imugiAttack(p,t,dx,dy,d);return}
 if(p.charId==="qilin"){const Q=QILIN.lance,L=Q.range+(p.lanceLen||0);if(d>L+30)return;p.face=dx>0?1:-1;qBeam(p.x+p.face*8,p.y-10,Math.atan2(t.y-(p.y-10),t.x-(p.x+p.face*8)),L,p.arrowDamage*Q.dmg,"main",Q.w+(p.lanceW||0),skL(p,"q_prism")>0);if(typeof audio!=="undefined")audio.sfx("zap");return}
 if(p.charId==="hwangryong"){const P=HWANG.pillar;if(d>P.range)return;p.face=dx>0?1:-1;const R=p.pillarR||P.r,n=1+(p.pillarExtra||0),dm=p.arrowDamage*P.dmg;hwPillar(t.x,t.y,R,dm,0);
@@ -851,7 +865,7 @@ function update(dt){
 if(state.paused||state.dead)return;let p=state.p;state.time+=dt;p.invuln=Math.max(0,p.invuln-dt);if(state.win)p.invuln=Math.max(p.invuln,.5);if(dbg.god)p.hp=p.maxHp;if(dbg.nomob)state.spawn=999;if(state.dark>0){state.dark-=dt;if(!state.enemies.some(e=>e.boss&&e.type==="owl"))state.dark=0}
 let dx=0,dy=0;if(keys.has("w")||keys.has("arrowup"))dy--;if(keys.has("s")||keys.has("arrowdown"))dy++;if(keys.has("a")||keys.has("arrowleft"))dx--;if(keys.has("d")||keys.has("arrowright"))dx++;if(joy.on){dx=joy.x;dy=joy.y}else if(dx||dy){let m=Math.hypot(dx,dy);dx/=m;dy/=m}
 p.moving=!!(dx||dy);if(dx)p.face=dx>0?1:-1;if(p.moving)p.anim+=dt;p.x=clamp(p.x+dx*spdOf(p)*dt,p.r+26,WW-p.r-26);p.y=clamp(p.y+dy*spdOf(p)*dt,p.r+30,WH-p.r-24);if(state.mode==="tower")rockPush(p,p.r);setCam();updatePassives(dt);
-easyScale();state.spawn-=dt;if(state.spawn<=0&&!state.win){if(state.enemies.length<MAX_ENEMIES)spawnEnemy();state.spawn=Math.max(.25,1.2-state.time*.007)/SPAWN_MUL*spawnGapMul()*(state.mode==="tower"?Math.max(TOWER_DIFF.spawnMin,1-((state.floor||1)-1)*TOWER_DIFF.spawnPerFloor)/TOWER_DIFF.spawnBoost:1)}
+easyScale();state.spawn-=dt;if(state.spawn<=0&&!state.win){if(state.enemies.length<MAX_ENEMIES)spawnEnemy();state.spawn=Math.max(.25,1.2-state.time*.007)/SPAWN_MUL*spawnGapMul()*(state.bossNight&&state.mode!=="tower"?BOSS_NIGHT_GAP:1)*(state.mode==="tower"?Math.max(TOWER_DIFF.spawnMin,1-((state.floor||1)-1)*TOWER_DIFF.spawnPerFloor)/TOWER_DIFF.spawnBoost:1)}
 if(state.skipQ>0&&!state.win&&!dbg.nomob){state.skipAcc=(state.skipAcc||0)+dt*(state.skipRate||state.skipQ/SKIP_FLUSH);while(state.skipAcc>=1&&state.skipQ>0&&state.enemies.length<MAX_ENEMIES){spawnEnemy();state.skipQ--;state.skipAcc--}if(state.enemies.length>=MAX_ENEMIES)state.skipAcc=Math.min(state.skipAcc,1)}
 if(state.mode==="tower")towerTick(dt);
 else if(state.bossNight){if(!state.bossSpawned){if(spawnBoss(state.night===WITCH_NIGHT?"witch":isMBNight(state.night)?"mapboss":state.night/BOSS_EVERY))state.bossSpawned=true}else if(!state.enemies.some(e=>e.boss)&&!state.win){state.bossNight=false;state.bossSpawned=false;state.night++;state.nightT=0}}
@@ -1075,8 +1089,8 @@ const HWANG={pillar:{range:340,r:46,dmg:1.25,slow:.5,delay:.16},cycle:{cd:5},
  borrow:{fire:{n:6,dmg:1.2,speed:380,pierce:4,life:.8},water:{n:8,dmg:.8,speed:300,pierce:2,life:1.1,slow:1.5},wind:{n:4,dmg:1.3,speed:420,pierce:3,life:.55},bolt:{range:360,jumps:5,jump:150,dmg:1.2,falloff:.9,slow:.5}},
  scale:{cd:12,r:130,dmg:1.5,push:30,slow:1.2},
  /* seal: 오행 봉인 — 한 적에게 window초 안에 서로 다른 속성 need개(보스 bossNeed개)가 쌓이면 봉인 → delay초 뒤 폭발
-    dmg 폭발 피해 배율 (boss 보스) · r 주변 범위 · splash 주변 피해 비율 · marks 주변 적에게 남기는 속성 수 · refill 봉인 몇 번마다 황금 비늘 재생 */
- seal:{need:3,bossNeed:4,window:8,delay:.6,dmg:3,boss:8,r:80,splash:.5,marks:2,refill:5}};
+    dmg 폭발 피해 배율 (boss 보스 · bossCD 같은 보스는 몇 초에 한 번만 봉인) · r 주변 범위 · splash 주변 피해 비율 · marks 주변 적에게 남기는 속성 수 · refill 봉인 몇 번마다 황금 비늘 재생 */
+ seal:{need:3,bossNeed:4,window:8,delay:.6,dmg:3,boss:2,bossCD:3,r:80,splash:.5,marks:2,refill:5}};
 const HW_ORDER=["zhuque","hyunmu","baekho","cheongryong"],HW_BEADS=[["#e8442a","#ffb070"],["#2f4a5a","#7fd0ff"],["#e8eef4","#ffffff"],["#2a6ac8","#9fe8ff"]];
 function hwangTail(g,t,mv){const N=6,sp=mv?9:3,pts=[];
  for(let i=0;i<N;i++)pts.push([Math.round(-11-i*3.2),Math.round(6-i*1.6+Math.sin(t*sp-i*1.1)*(mv?3:2)*(.4+i*.25))]);
@@ -1126,10 +1140,10 @@ function hwQuake(p){const S=HWANG.scale;let n=0;
 
 // 오행 봉인: 서로 다른 속성이 한 적에게 모이면 봉인 → 폭발하며 주변 적에게 속성을 퍼뜨려 연쇄를 노릴 수 있어요
 const HW_MARK_C={earth:"#e8b850",blaze:"#ff6a3a",water:"#7fd0ff",wind:"#ffffff",thunder:"#fff2a0"};
-function hwMark(e,el){const S=HWANG.seal,now=state.time;(e.marks||(e.marks={}))[el]=now;if(e.sealT>0||e.hp<=0)return;let n=0;for(const k in e.marks)if(now-e.marks[k]<=S.window)n++;
+function hwMark(e,el){const S=HWANG.seal,now=state.time;(e.marks||(e.marks={}))[el]=now;if(e.sealT>0||e.hp<=0||(e.boss&&now<(e.sealCD||0)))return;let n=0;for(const k in e.marks)if(now-e.marks[k]<=S.window)n++;
  if(n>=(e.boss?S.bossNeed:Math.max(2,S.need-(state.p.sealEase||0)))){e.sealT=S.delay;e.sealMax=S.delay;e.marks={};burst(e.x,e.y-8,"#ffd54a",6);if(typeof audio!=="undefined")audio.sfx("zap")}}
 function hwSealBoom(e){const p=state.p,S=HWANG.seal,ad=p.arrowDamage*(p.sealMul||1),R=S.r+(p.sealR||0);e.sealT=0;
- if(e.hp>0)hurt(e,ad*(e.boss?S.boss:S.dmg),"#ffe070","seal");
+ if(e.boss)e.sealCD=state.time+S.bossCD;if(e.hp>0)hurt(e,ad*(e.boss?S.boss:S.dmg),"#ffe070","seal");
  const pool=["blaze","water","wind","thunder"];
  for(const o of state.enemies){if(o===e||o.hp<=0||o.ghost||!inMap(o))continue;if(dist2(o,e)<(R+o.r)**2){hurt(o,ad*S.dmg*S.splash,"#ffe070","seal");if(o.hp>0&&!(o.sealT>0))for(let k=0;k<S.marks;k++)(o.marks||(o.marks={}))[pool[(Math.random()*4)|0]]=state.time}}
  state.fx.push({type:"seal",x:e.x,y:e.y,r:R,life:.5,max:.5,a:rand(0,6.283)});state.shake=Math.max(state.shake||0,4);
@@ -4098,14 +4112,14 @@ const LIST=[
  weapon:{name:"뱀 채찍",nameEn:"Serpent Whip",text:"등껍질을 휘감은 뱀이 앞쪽 적들을 한꺼번에 후려치고 밀쳐내요. 멀리 있는 적에게는 물방울을 뱉어요.",textEn:"The serpent coiled around the shell lashes every foe in front and knocks them back. It spits water at distant foes."},
  ability:{name:"물의 결계",nameEn:"Water Barrier",text:"몸 주위를 도는 물방울이 공격을 한 번 막고, 터지면서 주변 적을 느리게 해요. 6초마다 다시 차올라요 (최대 2개).",textEn:"Orbiting droplets each block one hit, then burst to slow nearby foes. Recharges every 6 seconds (up to 2)."},
  passive:{name:"단단한 등껍질",nameEn:"Hard Shell",text:"받는 피해 15% 감소. 피해를 입으면 반격 물결이 퍼져 주변 적에게 피해를 주고 밀쳐내요.",textEn:"Takes 15% less damage. When hit, a counter wave damages and knocks back nearby foes."},
- stats:{hp:160,spd:150,atk:.85,rate:.85,pick:40,guard:.85},applyAtk:true,
+ stats:{hp:160,spd:150,atk:1.05,rate:.72,pick:40,guard:.85},applyAtk:true,
  img:()=>{if(!SP.hyunmuCard){const c=document.createElement("canvas");c.width=84;c.height=60;const g=c.getContext("2d");g.translate(42,36);shellBack(g);snakeBack(g,.35,false);g.drawImage(SP.hyunmuA.n,-16,-24);snakeFront(g,.35,false);SP.hyunmuCard=c.toDataURL()}return SP.hyunmuCard}},
 {id:"baekho",name:"백호",nameEn:"Baekho",kind:"바람의 신수",kindEn:"Wind guardian beast",price:20,
  desc:"서쪽 협곡을 지키는 하얀 호랑이. 몸은 약하지만 누구보다 빠르게 적 사이를 가르며 사냥해요.",descEn:"The white tiger guarding the western canyon. Frail, but faster than anyone as it hunts through the enemy ranks.",
  weapon:{name:"발톱 베기",nameEn:"Claw Swipe",text:"가까운 적을 앞쪽 부채꼴로 빠르게 할퀴어요. 멀리 있는 적에게는 짧은 바람 칼날을 날려요.",textEn:"Rapidly rakes nearby foes in a frontal arc. Sends a short wind blade at distant foes."},
  ability:{name:"질풍 돌진",nameEn:"Gale Dash",text:"몇 초마다 가까운 적에게 번개처럼 돌진해 지나는 길의 적을 베어요. 돌진하는 동안 잠깐 무적이에요.",textEn:"Every few seconds, dashes like lightning toward a nearby foe, cutting everything in its path. Briefly invincible while dashing."},
  passive:{name:"사냥 본능",nameEn:"Hunting Instinct",text:"적을 처치할 때마다 사냥 스택이 쌓여 이동 속도 +2% · 공격 속도 +3% (최대 10스택). 2초 동안 처치하지 못하면 스택이 줄어요.",textEn:"Each kill adds a Hunt stack: +2% move speed and +3% attack speed (up to 10). Stacks fade if you go 2 seconds without a kill."},
- stats:{hp:85,spd:195,atk:1.1,rate:.55,pick:48,guard:1},applyAtk:true,
+ stats:{hp:110,spd:195,atk:1.15,rate:.55,pick:48,guard:1},applyAtk:true,
  img:()=>{if(!SP.baekhoCard){const c=document.createElement("canvas");c.width=84;c.height=60;const g=c.getContext("2d");g.translate(42,36);baekhoTail(g,.35,false);g.drawImage(SP.baekhoA.n,-16,-24);SP.baekhoCard=c.toDataURL()}return SP.baekhoCard}},
 {id:"cheongryong",name:"청룡",nameEn:"Cheongryong",kind:"번개의 신수",kindEn:"Thunder guardian beast",price:25,
  desc:"동쪽 계곡을 지키는 푸른 용. 비와 번개를 부려 수많은 적을 한꺼번에 상대해요.",descEn:"The azure dragon guarding the eastern valley. Commands rain and lightning to take on whole hordes at once.",
@@ -4120,7 +4134,7 @@ const LIST=[
  ability:{name:"오방 순환",nameEn:"Five-Way Cycle",text:"5초마다 사신의 힘을 차례로 빌려요: 주작 검기(6방향) → 현무 물방울(8방향 · 둔화) → 백호 바람 칼날(4발) → 청룡 번개 사슬. 머리 위 구슬이 다음 차례를 알려줘요.",textEn:"Every 5 seconds, borrows a guardian's power in turn: Zhuque sword waves (6-way) → Hyunmu water (8-way, slows) → Baekho wind blades (4) → Cheongryong chain lightning. The beads above its head show who's next."},
  passive:{name:"황금 비늘",nameEn:"Golden Scale",text:"황금 비늘이 공격을 한 번 막아 줘요. 깨지면 땅이 울려 주변 적에게 피해를 주고 밀쳐내요. 12초마다 다시 생겨요.",textEn:"A golden scale blocks one hit. When it breaks, the ground quakes, damaging and knocking back nearby foes. Regrows every 12 seconds."},
  special:{name:"오행 봉인",nameEn:"Five-Phase Seal",text:"8초 안에 한 적에게 서로 다른 속성이 3개 모이면 봉인돼요 (적 아래 색 점으로 표시). 0.6초 뒤 봉인이 터져 큰 피해를 주고, 주변 적에게도 피해와 속성 2개를 퍼뜨려 연쇄 폭발을 일으킬 수 있어요. 봉인 5번마다 황금 비늘이 바로 다시 생겨요. (보스는 속성 4개 필요)",textEn:"When 3 different elements land on one foe within 8s, it gets sealed (shown as colored dots beneath it). 0.6s later the seal bursts for heavy damage, hitting nearby foes and spreading 2 elements to them — perfect for chain blasts. Every 5 seals instantly restores the Golden Scale. (Bosses need 4 elements)"},
- stats:{hp:140,spd:172,atk:1.2,rate:.72,pick:56,guard:.9},applyAtk:true,
+ stats:{hp:130,spd:172,atk:1,rate:.72,pick:56,guard:.9},applyAtk:true,
  img:()=>{if(!SP.hwangCard){const c=document.createElement("canvas");c.width=84;c.height=60;const g=c.getContext("2d");g.translate(42,38);hwangTail(g,.35,false);g.drawImage(SP.hwangA.n,-16,-24);hwangExtras(g,.35,false,null);SP.hwangCard=c.toDataURL()}return SP.hwangCard}},
 {id:"qilin",name:"기린",nameEn:"Qilin",kind:"빛의 영수 · 사령의 으뜸",kindEn:"Beast of Light · First of the Four Spirits",price:40,
  desc:"구름 위 성소에서 내려온 빛의 영수. 적을 꿰뚫는 빛으로 싸우고, 넘치는 생명력으로 스스로를 지켜요.",descEn:"A beast of light descended from the sanctuary above the clouds. Fights with piercing light and shields itself with overflowing life.",
@@ -4128,7 +4142,7 @@ const LIST=[
  ability:{name:"천벌",nameEn:"Smite",text:"4초마다 하늘에서 빛기둥이 내려와 가장 튼튼한 적 2마리를 내리쳐요.",textEn:"Every 4 seconds, pillars of light strike the 2 toughest foes."},
  passive:{name:"은총",nameEn:"Grace",text:"기린이 스스로 회복할 때 넘치는 만큼 성스러운 보호막이 돼요 (최대 체력의 30%까지). 보호막이 먼저 피해를 받아요.",textEn:"When the Qilin heals itself, any overflow becomes a holy shield (up to 30% max HP) that absorbs damage first."},
  special:{name:"천명",nameEn:"Mandate of Heaven",text:"받은 피해(보호막이 막은 것 포함)와 보호막에서도 넘친 회복이 '천명'으로 쌓여요 (뿔이 점점 밝게 빛나요). 최대 체력의 45%만큼 차면 화면 안의 낙인 찍힌 적 모두에게 하늘의 심판이 내리고, 쌓인 양에 비례해 큰 피해 · 회복 · 잠깐 무적을 얻어요.",textEn:"Damage taken (even when the shield blocks it) and healing that overflows the shield build up as Mandate (the horn glows brighter). At 45% of max HP, Judgment strikes every Branded foe on screen — damage scales with the stored Mandate, and you heal and gain brief invincibility."},
- stats:{hp:125,spd:180,atk:1.1,rate:.85,pick:56,guard:.95},applyAtk:true,
+ stats:{hp:115,spd:180,atk:1,rate:.85,pick:56,guard:.95},applyAtk:true,
  img:()=>{if(!SP.qilinCard){const c=document.createElement("canvas");c.width=84;c.height=60;const g=c.getContext("2d");g.translate(42,36);qilinTail(g,.35,false);g.drawImage(SP.qilinA.n,-16,-24);qilinExtras(g,.35,false,null);SP.qilinCard=c.toDataURL()}return SP.qilinCard}},
 {id:"imugi",name:"이무기",nameEn:"Imugi",kind:"용을 꿈꾸는 큰 뱀",kindEn:"Great Serpent Who Dreams of Becoming a Dragon",price:20,
  desc:"천 년 동안 깊은 연못에서 수행한 큰 뱀. 아직 용이 되지 못했지만, 여의주를 얻어 하늘로 오르기를 꿈꿔요. 독으로 적을 천천히 녹여요.",descEn:"A great serpent that trained in a deep pond for a thousand years. Not yet a dragon, it dreams of gaining the pearl and rising to the sky. Melts foes slowly with venom.",
@@ -4136,7 +4150,7 @@ const LIST=[
  ability:{name:"독니",nameEn:"Fang Bite",text:"공격 5번마다 앞으로 튀어나가 적을 물어뜯어 큰 피해를 주고 독을 3중첩 쌓아요.",textEn:"Every 5th attack, lunge forward and bite for heavy damage and 3 venom stacks."},
  passive:{name:"승천의 염원",nameEn:"Wish of Ascension",text:"적을 70마리 처치할 때마다 6초 동안 승천해요: 이동 속도 +35%, 공격 속도 크게 증가, 독침 3갈래. 승천하는 순간 주변 적을 밀어내며 피해를 줘요.",textEn:"Every 70 kills, ascend for 6s: +35% move speed, much faster attacks and triple spit. The moment you ascend, nearby foes are blasted back."},
  special:{name:"용이 되는 길",nameEn:"The Path to Dragonhood",text:"Lv20에 여의주를 얻고(독침 2갈래 · 승천 8초), Lv40에 마침내 승천룡이 돼요(승천 중 벼락 · 승천 10초). 진화할수록 승천에 필요한 처치 수가 줄어요.",textEn:"At Lv20 it gains the pearl (forked spit · 8s Ascension); at Lv40 it finally becomes an Ascended Dragon (lightning during Ascension · 10s). Each stage needs fewer kills to ascend."},
- stats:{hp:115,spd:170,atk:1,rate:.7,pick:50,guard:.95},applyAtk:true,
+ stats:{hp:115,spd:170,atk:1.1,rate:.7,pick:50,guard:.95},applyAtk:true,
  img:()=>{if(!SP.imugiCard){const c=document.createElement("canvas");c.width=84;c.height=60;const g=c.getContext("2d");g.translate(42,36);imugiTail(g,.35,false);g.drawImage(SP.imugiA.n,-16,-24);imugiExtras(g,.35,false,null);SP.imugiCard=c.toDataURL()}return SP.imugiCard}}
 ];
 const byId=id=>LIST.find(c=>c.id===id)||LIST[0];
