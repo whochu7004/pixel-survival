@@ -1265,8 +1265,9 @@ function hwangTick(dt){const p=state.p;if(!p||p.charId!=="hwangryong"||state.dea
 
 /* ================= 기린 (빛의 영수 · 사령의 으뜸): 성광 창 · 천벌 · 은총 =================
    공격과 회복을 함께 하는 성기사. 스스로 회복한 양이 넘치면 성스러운 보호막이 돼요. */
-const QI_PAL={"o":"#3a2a40","h":"#ffd54a","H":"#e8a820","E":"#ffc8d4","W":"#fff6e8","w":"#ffffff","e":"#2a1a30","n":"#c88a9a","p":"#ffa8c0","m":"#8a4a5a","M":"#ffc840","S":"#7ad8c0","s":"#c4f2e4","C":"#eaf6ff"};
-const QI_BODY=[".......hh.......","..oE..ohho..Eo..",".oEEoooHHoooEEo.","oMMWWWWWWWWWWMMo","oMWWwWWWWWWwWWMo","oWWWWWWWWWWWWWWo","oWWweeWWWWweeWWo","oWWeeeWWWWeeeWWo","oWWeeeWnnWeeeWWo","oWppWmWWWWmWppWo",".oWWWWmmmmWWWWo.","..ooSWWWWWWSoo..","..MoWSsSsSsWoM..",".MMoWsSsSsSWoMM.","..MoWSssssSWoM.."];
+const QI_PAL={"o":"#3a2a40","h":"#ffd54a","H":"#e8a820","E":"#ffc8d4","W":"#fff6e8","w":"#ffffff","e":"#2a1a30","n":"#c88a9a","p":"#ffa8c0","m":"#8a4a5a","M":"#ffc840","S":"#7ad8c0","s":"#c4f2e4","C":"#eaf6ff","i":"#3aa8a0","I":"#1e6a70"};
+// 기린: 반짝이는 청록 눈 · 얼굴을 감싼 금빛 갈기 · 이마의 청록 비늘 (이그니와 구별되게)
+const QI_BODY=[".......hh.......","..oE..oHHo..Eo..",".oEEooSHHSooEEo.","oMMWWWWSSWWWWMMo","oMWWWWWWWWWWWWMo","oMWWWWWWWWWWWWMo","oMWwiiWWWWwiiWMo","oMWiIiWWWWiIiWMo","oMWiiIWWWWiiIWMo","oMWppWWmmWWppWMo",".oMWWWWWWWWWWMo.","..ooSWWWWWWSoo..","..MoWSsSsSsWoM..",".MMoWsSsSsSWoMM.","..MoWSssssSWoM.."];
 const QI_FA=["..oCCCo..oCCCo..","..oooo....oooo..","................"],QI_FB=["...oCCCo.oCCCo..","...ooooo.oooooo.","................"];
 SP.qilinA=pack([...QI_BODY,...QI_FA],QI_PAL);SP.qilinB=pack([...QI_BODY,...QI_FB],QI_PAL);
 
