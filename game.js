@@ -65,18 +65,21 @@ document.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")setTouchM
 document.addEventListener("contextmenu",e=>{if(document.body.classList.contains("touch"))e.preventDefault()});
 (()=>{
 const zone=$("joyZone"),base=$("joyBase"),knob=$("joyKnob"),R=52,DEAD=.14;let pid=null,ox=0,oy=0;
+const fixedOn=()=>settings.joyFixed!==false;
 const release=()=>{pid=null;joy.on=false;joy.x=joy.y=0;knob.style.transform="";base.classList.add("idle");base.style.left=base.style.top=""};
 function move(e){const r=zone.getBoundingClientRect();let fx=e.clientX-r.left,fy=e.clientY-r.top,dx=fx-ox,dy=fy-oy,d=Math.hypot(dx,dy);
-if(d>R){ox=fx-dx/d*R;oy=fy-dy/d*R;base.style.left=ox+"px";base.style.top=oy+"px";dx=fx-ox;dy=fy-oy;d=R}
+if(d>R){if(fixedOn()){dx=dx/d*R;dy=dy/d*R}else{ox=fx-dx/d*R;oy=fy-dy/d*R;base.style.left=ox+"px";base.style.top=oy+"px";dx=fx-ox;dy=fy-oy}d=R}
 knob.style.transform=`translate(${dx}px,${dy}px)`;
 const m=d/R;if(m<DEAD){joy.on=false;joy.x=joy.y=0}else{const k=Math.min(1,(m-DEAD)/(1-DEAD))/m;joy.on=true;joy.x=dx/R*k;joy.y=dy/R*k}}
 zone.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"||pid!==null)return;e.preventDefault();pid=e.pointerId;try{zone.setPointerCapture(pid)}catch(_){}
-const r=zone.getBoundingClientRect();ox=clamp(e.clientX-r.left,R+8,r.width-R-8);oy=clamp(e.clientY-r.top,R+8,r.height-R-8);
+const r=zone.getBoundingClientRect();
+if(fixedOn()){const b=base.getBoundingClientRect();ox=b.left+b.width/2-r.left;oy=b.top+b.height/2-r.top;base.classList.remove("idle");move(e);return}
+ox=clamp(e.clientX-r.left,R+8,r.width-R-8);oy=clamp(e.clientY-r.top,R+8,r.height-R-8);
 base.classList.remove("idle");base.style.left=ox+"px";base.style.top=oy+"px";move(e)});
 zone.addEventListener("pointermove",e=>{if(e.pointerId===pid)move(e)});
 for(const t of ["pointerup","pointercancel","lostpointercapture"])zone.addEventListener(t,e=>{if(e.pointerId===pid)release()});
 })();
-const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
+const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,joyFixed:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
 const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(_){}};
 const MAP_THEMES=["forest","burnt","frozen","canyon","blossom","palace","cloud","pond"];
 const themeOf=()=>dailyRun&&dailyRun.map?dailyRun.map:MAP_THEMES.includes(settings.mapTheme)?settings.mapTheme:"forest";
@@ -781,7 +784,7 @@ function drawDmgNums(){const L=state.dn;if(!L||!L.length||!settings.dmgNums)retu
 let buzzT=0;function buzz(ms){if(!settings.vibrate)return;const now=performance.now();if(now-buzzT<220)return;buzzT=now;try{if(navigator.vibrate)navigator.vibrate(ms)}catch(_){}
  try{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected&&g.vibrationActuator);if(gp)gp.vibrationActuator.playEffect("dual-rumble",{duration:ms*2,strongMagnitude:.4,weakMagnitude:.6})}catch(_){}}
 const fpsS={n:0,t:0,v:0};function fpsTick(){const now=performance.now();fpsS.n++;if(now-fpsS.t>=500){fpsS.v=Math.round(fpsS.n*1000/(now-fpsS.t||1));fpsS.n=0;fpsS.t=now}}
-function drawFps(){if(!settings.fps)return;const v=fpsS.v;ctx.font="bold 11px monospace";ctx.textAlign="left";ctx.fillStyle="#0b1510cc";ctx.fillRect(12,68,64,16);ctx.fillStyle=v>=50?"#8fe39a":v>=30?"#ffd54a":"#ff8a7a";ctx.fillText(v+" FPS",17,80)}
+function drawFps(){return;if(!settings.fps)return;const v=fpsS.v;ctx.font="bold 11px monospace";ctx.textAlign="left";ctx.fillStyle="#0b1510cc";ctx.fillRect(12,68,64,16);ctx.fillStyle=v>=50?"#8fe39a":v>=30?"#ffd54a":"#ff8a7a";ctx.fillText(v+" FPS",17,80)}
 /* ===== 🌙 NIGHT 이벤트: from NIGHT부터 보스가 없는 NIGHT에 chance 확률로 하나가 일어나요 (스토리 · 무한 · 오늘의 도전) =====
    blood 핏빛 달: 적이 gap배 간격(=2배 많이) · 경험치 xp배 / thief 불씨 도둑: 도망치는 황금 박쥐, 잡으면 경험치 보따리 (time초 뒤 도망)
    meteor 유성우: every초마다 경고 뒤 떨어지는 운석 (적도 맞아요) / elite 정예 무리: 정예 n마리, 모두 잡으면 보상 */
@@ -822,7 +825,7 @@ function evHud(){const ev=state.ev;if(!ev)return;
   ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.globalAlpha=.7+.3*Math.sin(state.time*8);ctx.fillStyle="#ffd54a";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-10);ctx.lineTo(-4,0);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore()}}let txt=tx(EV_NAME[ev.k][0],EV_NAME[ev.k][1]);
  if(ev.k==="thief"&&ev.thief&&ev.thief.hp>0&&!ev.got)txt+=" "+Math.max(0,Math.ceil(NIGHT_EVENT.thief.time-ev.t))+tx("초","s");
  if(ev.k==="elite")txt+=" "+ev.pack.filter(e=>e.hp<=0).length+"/"+ev.pack.length;
- ctx.save();ctx.font="bold 12px monospace";const w=ctx.measureText(txt).width+14,y=settings.fps?88:68;ctx.fillStyle=ev.k==="blood"?"#3a0a10dd":"#1a1206dd";ctx.fillRect(12,y,w,18);ctx.fillStyle=ev.k==="blood"?"#ff8a8a":"#ffd54a";ctx.textAlign="left";ctx.fillText(txt,19,y+13);ctx.restore()}
+ ctx.save();ctx.font="bold 12px monospace";const w=ctx.measureText(txt).width+14,y=settings.fps&&!document.body.classList.contains("touch")?68+(window.__fpsH||16)+4:68;ctx.fillStyle=ev.k==="blood"?"#3a0a10dd":"#1a1206dd";ctx.fillRect(12,y,w,18);ctx.fillStyle=ev.k==="blood"?"#ff8a8a":"#ffd54a";ctx.textAlign="left";ctx.fillText(txt,19,y+13);ctx.restore()}
 function zig(x1,y1,x2,y2,n,j){const pts=[{x:x1,y:y1}];for(let i=1;i<n;i++){const t=i/n;pts.push({x:x1+(x2-x1)*t+rand(-j,j),y:y1+(y2-y1)*t+rand(-j,j)})}pts.push({x:x2,y:y2});return pts}
 const SPORE_PAL={fire:["#ff8a2a","#c0301a","#ffb04a","#ffe08a"],ice:["#8da2ff","#3a4a9a","#a8baff","#e0e8ff"],dark:["#b27be0","#7b3fb8","#c08cf0","#ead3ff"]};
 const METEOR_FALL=.45;
@@ -4117,7 +4120,7 @@ const titleOf=id=>TITLES.find(T=>T.id===id),titleHTML=T=>T?'<em class="ttl ttl-'
 const done=a=>!!sv.ach[a.id];
 function toast(a){toasts.push(a);if(!toastT)next()}
 let el=null;function next(){const a=toasts.shift();if(!a){toastT=0;return}
- if(!el){el=document.createElement("div");el.style.cssText='position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:65;padding:10px 18px;border:3px solid #ffb04a;background:rgba(18,8,4,.92);color:#ffe9b8;font-size:15px;line-height:1.4;text-align:center;box-shadow:4px 4px 0 #000;transition:transform .35s;pointer-events:none;white-space:nowrap';(canvas.closest(".game-frame")||document.body).appendChild(el)}
+ if(!el){el=document.createElement("div");el.id="achToast";el.style.cssText='position:absolute;left:50%;top:14px;transform:translate(-50%,-140%);z-index:65;padding:10px 18px;border:3px solid #ffb04a;background:rgba(18,8,4,.92);color:#ffe9b8;font-size:15px;line-height:1.4;text-align:center;box-shadow:4px 4px 0 #000;transition:transform .35s;pointer-events:none;white-space:nowrap';(canvas.closest(".game-frame")||document.body).appendChild(el)}
  {const T=titleOf(a.id);el.innerHTML="🏆 "+(a.t==="a"?tx("업적","Achievement"):tx("도전과제","Challenge"))+tx(" 달성"," unlocked")+"<br><b style=\"color:#ffcf6a\">"+tf(a,"n")+"</b>"+(a.id==="hwang"?"<br>🐉 "+tx("황룡 구매 가능! (코인 60)","Hwangryong can now be bought! (60 coins)"):"")+(T?"<br><small>🎖 "+tx("칭호 획득 ","Title earned ")+titleHTML(T)+"</small>":"")}requestAnimationFrame(()=>{el.style.transform="translate(-50%,0)"});
  toastT=setTimeout(()=>{el.style.transform="translate(-50%,-140%)";setTimeout(()=>{toastT=0;next()},400)},2800)}
 function check(){const s=state;for(const a of L)if(!done(a)&&a.v(s)>=a.g){sv.ach[a.id]=Date.now();dirty=true;toast(a);refreshBtn();if(a.id==="hwang")try{chars.relang()}catch(_){}}}
@@ -5644,4 +5647,47 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
  const wipe=document.getElementById("wipeRow");g.insertBefore(a,wipe||null);
  const relang=()=>{a.querySelector("strong").textContent=tx("🔒 개인정보처리방침","🔒 Privacy Policy");a.querySelector("small").textContent=tx("어떤 정보를 저장하고 어떻게 지우는지 알려 드려요","What we store and how to delete it")};relang();
  const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()}})();
+
+/* ================= 📱 휴대폰 화면 정리 · 🕹 조이스틱 고정 · FPS 표시 =================
+   컴퓨터 화면은 그대로예요. 아래 CSS는 터치 기기(body.touch)에서만 적용돼요.
+   게임 화면 양옆 검은 여백이 있으면 버튼 · 기록을 그쪽으로 보내 게임 화면을 가리지 않게 해요. */
+(()=>{const frame=canvas.closest(".game-frame")||document.body;
+ const css=document.createElement("style");css.textContent=`
+#fpsChip{position:absolute;z-index:7;padding:2px 7px;font:bold 12px/1.3 monospace;background:rgba(6,14,10,.85);box-shadow:0 0 0 2px #24503b;color:#8fe39a;pointer-events:none;white-space:nowrap}
+#fpsChip.mid{color:#ffd54a}#fpsChip.low{color:#ff8a7a}
+body.on-title #fpsChip{display:none!important}
+body.touch .corner{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:auto;gap:6px;opacity:.85}
+body.touch .corner>button:not(#pauseTop){display:none!important}
+body.touch #pauseTop{width:44px;height:44px;min-height:0;padding:0;font-size:0;display:grid!important;place-items:center}
+body.touch #pauseTop::after{content:"❚❚";font-size:15px;letter-spacing:-2px;color:#e7f1df}
+body.touch .hud{right:calc(6px + env(safe-area-inset-right,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));grid-template-columns:1fr!important;gap:4px;opacity:.9}
+body.touch .stat{padding:3px 8px}
+body.touch .stat.compact{min-width:0;flex-direction:row;align-items:baseline;gap:6px}
+body.touch .stat .label{font-size:10px;letter-spacing:0}
+body.touch .stat strong{font-size:14px}
+body.touch #fpsChip{top:calc(58px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));left:auto!important;font-size:11px}
+body.touch #achToast{top:6px!important;padding:5px 12px!important;font-size:11px!important;border-width:2px!important;line-height:1.35!important}
+body.touch .pause-badge{top:calc(10px + env(safe-area-inset-top,0px));padding:6px 14px;font-size:13px}
+body.touch #joyFixedRow{display:flex!important}
+body.touch .joy-base.idle{opacity:.3}
+body.touch.joy-fixed .joy-base{left:calc(92px + env(safe-area-inset-left,0px))!important;top:calc(100% - 92px - env(safe-area-inset-bottom,0px))!important}
+body.touch.joy-fixed .joy-base.idle{opacity:.5}
+@media (max-height:420px){body.touch .joy-base{width:112px;height:112px;margin:-56px 0 0 -56px}body.touch .joy-knob{width:50px;height:50px;margin:-25px 0 0 -25px}body.touch.joy-fixed .joy-base{left:calc(78px + env(safe-area-inset-left,0px))!important;top:calc(100% - 78px - env(safe-area-inset-bottom,0px))!important}}
+`;document.head.appendChild(css);
+ const syncJoy=()=>document.body.classList.toggle("joy-fixed",settings.joyFixed!==false);syncJoy();
+ /* FPS 칩 */
+ const chip=document.createElement("div");chip.id="fpsChip";chip.className="hidden";frame.appendChild(chip);
+ let fpsN=0,fpsT=performance.now();(function tick(now){fpsN++;if(now-fpsT>=500){const v=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;
+  const show=!!settings.fps&&!document.body.classList.contains("on-title");chip.classList.toggle("hidden",!show);
+  if(show){chip.textContent=v+" FPS";chip.className=v>=50?"":v>=30?"mid":"low";
+   if(!document.body.classList.contains("touch")){const r=canvas.getBoundingClientRect(),f=frame.getBoundingClientRect(),sx=r.width/W,sy=r.height/H;
+    chip.style.left=Math.round(r.left-f.left+12*sx)+"px";chip.style.top=Math.round(r.top-f.top+68*sy)+"px";chip.style.right="";chip.style.fontSize=Math.max(12,Math.round(11*sx))+"px";window.__fpsH=chip.offsetHeight/sy}else{chip.style.left=chip.style.top="";chip.style.fontSize=""}}}
+  requestAnimationFrame(tick)})(fpsT);
+ /* 설정 → 조작 탭: 조이스틱 고정 (터치 기기에서만 보여요) */
+ const g=document.querySelector('.st-grid[data-st="ctrl"]');let row=null;
+ if(g){row=document.createElement("button");row.type="button";row.className="setting-row toggle touch-only";row.setAttribute("role","switch");row.dataset.key="joyFixed";row.id="joyFixedRow";
+  row.innerHTML='<span class="row-text"><strong></strong><small></small></span><span class="row-right"><span class="switch"><i></i></span><b class="state-text"></b></span>';
+  row.addEventListener("click",()=>{settings.joyFixed=!(settings.joyFixed!==false);saveSettings();syncSettings();syncJoy();relang()});g.insertBefore(row,g.firstChild)}
+ const relang=()=>{if(row){row.querySelector("strong").textContent=tx("🕹 조이스틱 고정","🕹 Fixed joystick");row.querySelector("small").textContent=settings.joyFixed!==false?tx("왼쪽 아래 제자리에 있어요. 화면 어디를 눌러도 그 방향으로 움직여요","Stays in the bottom-left. Touch anywhere to move that way"):tx("끄면: 손가락을 댄 곳에 생기고 손가락을 따라 움직여요","Off: appears where you touch and follows your finger")}};
+ relang();syncSettings();const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()}})();
 })();
