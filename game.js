@@ -83,6 +83,11 @@ for(const t of ["pointerup","pointercancel","lostpointercapture"])zone.addEventL
 const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,joyFixed:true,autoLow:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
 const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(_){}};
 const MAP_THEMES=["forest","burnt","frozen","canyon","blossom","palace","cloud","pond","foxwood"];
+/* ===== 맵 해금: 앞 맵의 맵 보스(NIGHT 25쯤)를 처음 잡으면 다음 맵이 열려요 =====
+   MAP_KEY: 그 맵을 여는 보스 (앞 맵의 보스) · 이미 하던 사람(기록이 있는 세이브)은 처음부터 모두 열려 있어요 */
+const MAP_KEY={burnt:"mb_queen",frozen:"mb_golem",canyon:"mb_whale",blossom:"mb_giant",palace:"mb_fox",cloud:"mb_haetae",pond:"mb_storm",foxwood:"mb_catfish"};
+function mapOpen(th){if(!MAP_KEY[th])return true;try{if(dbg.on||rec.mapAll())return true;return(rec.bossN()[MAP_KEY[th]]||0)>0}catch(_){return true}}
+const lastOpenMap=()=>{const t=settings.mapTheme;if(MAP_THEMES.includes(t)&&mapOpen(t))return t;let i=Math.max(0,MAP_THEMES.indexOf(t));while(i>0&&!mapOpen(MAP_THEMES[i]))i--;return MAP_THEMES[i]};
 const themeOf=()=>dailyRun&&dailyRun.map?dailyRun.map:MAP_THEMES.includes(settings.mapTheme)?settings.mapTheme:"forest";
 /* ===== 언어 (한국어 / English) ===== */
 if(settings.lang!=="en")settings.lang="ko";
@@ -3996,7 +4001,7 @@ if(raf){cancelAnimationFrame(raf);raf=0}
 if(state){state.paused=true;state.choosing=false}
 ui.pause.classList.add("hidden");ui.level.classList.add("hidden");ui.over.classList.add("hidden");ending.classList.add("hidden");closeModals();
 document.body.classList.add("on-title");ui.start.classList.remove("hidden","fade");towerBtn.refresh();logo.ignite();startTitle();$("startButton").focus({preventScroll:true})}
-function startGame(mode,diff){if(starting)return;gameMode=mode==="tower"?"tower":"story";gameDiff=diff==="hard"&&(dbg.on||(gameMode==="tower"?rec.towerHardOpen():rec.storyHardOpen()))?"hard":"easy";setWorld(gameMode==="tower"?TOWER_DIFF.worldScale:STORY_SCALE);starting=true;ui.start.classList.add("fade");setTimeout(()=>{starting=false;applyBg();reset()},380)}
+function startGame(mode,diff){if(starting)return;if(!dailyRun&&!mapOpen(settings.mapTheme)){const to=lastOpenMap();try{settings.mapTheme=to;saveSettings();applyTitleScene();syncMapBtn();setTimeout(()=>{if(state&&state.p)state.banner={text:tx("🔒 잠긴 맵이라 "+mapName(to)+"에서 시작해요","🔒 That map is locked — starting in "+mapName(to)),t:2.6}},520)}catch(_){}}gameMode=mode==="tower"?"tower":"story";gameDiff=diff==="hard"&&(dbg.on||(gameMode==="tower"?rec.towerHardOpen():rec.storyHardOpen()))?"hard":"easy";setWorld(gameMode==="tower"?TOWER_DIFF.worldScale:STORY_SCALE);starting=true;ui.start.classList.add("fade");setTimeout(()=>{starting=false;applyBg();reset()},380)}
 const fsOn=()=>!!document.fullscreenElement;
 function toggleFs(){const el=document.documentElement;if(!el.requestFullscreen)return;try{const r=fsOn()?document.exitFullscreen():el.requestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(_){}}
 function syncSettings(){
@@ -4051,11 +4056,15 @@ $("startButton").addEventListener("click",()=>{if(document.body.classList.contai
 const MAP_NAMES={forest:"재의 숲",burnt:"불타버린 땅",frozen:"얼어붙은 북해",canyon:"은빛 억새 협곡",blossom:"봄비 벚꽃 계곡",palace:"오방천궁",cloud:"구름 성소",pond:"안개 용소",foxwood:"달빛 여우 숲"},MAP_NAMES_EN={forest:"Ashen Woods",burnt:"Scorched Land",frozen:"Frozen North Sea",canyon:"Silver Grass Canyon",blossom:"Spring Rain Blossom Valley",palace:"Celestial Palace of the Five",cloud:"Cloud Sanctuary",pond:"Misty Dragon Pool",foxwood:"Moonlit Fox Forest"},mapName=th=>(isEN()?MAP_NAMES_EN:MAP_NAMES)[th];
 const mapBtn=$("mapSwitch"),mapLabel=$("mapSwitchLabel");
 let mapSwapping=false;
-function syncMapBtn(){if(!mapBtn)return;const th=themeOf();mapBtn.dataset.theme=th;mapLabel.textContent=mapName(th);mapBtn.setAttribute("aria-label",tx("타이틀 배경 변경: 현재 ","Change title background: now ")+mapName(th))}
+const mapHint=(()=>{if(!mapBtn)return null;const h=document.createElement("small");h.id="mapLockHint";h.className="map-lock-hint hidden";mapBtn.appendChild(h);return h})();
+const mapKeyName=th=>{const b=MAP_KEY[th],prev=MAP_THEMES[MAP_THEMES.indexOf(th)-1];return{boss:(typeof bossName==="function"?bossName(b):b),map:mapName(prev)}};
+function syncMapBtn(){if(!mapBtn)return;const th=themeOf(),open=dailyRun||mapOpen(th);mapBtn.dataset.theme=th;mapLabel.textContent=(open?"":"🔒 ")+mapName(th);mapBtn.classList.toggle("locked",!open);document.body.classList.toggle("map-locked",!open);
+ if(mapHint){if(open){mapHint.classList.add("hidden");mapHint.textContent=""}else{const k=mapKeyName(th);mapHint.textContent=tx(k.map+" 보스 「"+k.boss+"」 처치 시 열려요",`Defeat ${k.boss} in ${k.map} to unlock`);mapHint.classList.remove("hidden")}}
+ mapBtn.setAttribute("aria-label",tx("타이틀 배경 변경: 현재 ","Change title background: now ")+mapName(th)+(open?"":tx(" (잠김)"," (locked)")))}
 function switchMap(){if(mapSwapping)return;mapSwapping=true;const next=MAP_THEMES[(MAP_THEMES.indexOf(themeOf())+1)%MAP_THEMES.length],cv=$("titleCanvas");
  const swap=()=>{settings.mapTheme=next;saveSettings();applyTitleScene();applyBg();syncMapBtn();mapSwapping=false};
  if(cv.animate&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){cv.animate([{filter:"brightness(1)"},{filter:"brightness(0)",offset:.45},{filter:"brightness(1)"}],{duration:480,easing:"ease-in-out"});setTimeout(swap,216)}else swap()}
-{const st=document.createElement("style");st.textContent='.map-switch[data-theme="frozen"] .ms-ico{background:#9fe4ff;box-shadow:inset -3px -3px 0 #3a7aa8,0 0 0 1px #0a0505}.map-switch[data-theme="pond"] .ms-ico{background:#7affc0;box-shadow:inset -3px -3px 0 #2a8a6a,0 0 0 1px #0a0505}.map-switch[data-theme="foxwood"] .ms-ico{background:#b8b8e0;box-shadow:inset -3px -3px 0 #c8242c,0 0 0 1px #0a0505}.map-switch[data-theme="cloud"] .ms-ico{background:#e8eaff;box-shadow:inset -3px -3px 0 #8a90c8,0 0 0 1px #0a0505}.map-switch[data-theme="palace"] .ms-ico{background:#ffd54a;box-shadow:inset -3px -3px 0 #a8701a,0 0 0 1px #0a0505}.map-switch[data-theme="blossom"] .ms-ico{background:#ff9ab8;box-shadow:inset -3px -3px 0 #a8406a,0 0 0 1px #0a0505}.map-switch[data-theme="canyon"] .ms-ico{background:#d8dcea;box-shadow:inset -3px -3px 0 #6a6e88,0 0 0 1px #0a0505}';document.head.appendChild(st)}
+{const st=document.createElement("style");st.textContent='.map-switch[data-theme="frozen"] .ms-ico{background:#9fe4ff;box-shadow:inset -3px -3px 0 #3a7aa8,0 0 0 1px #0a0505}.map-switch[data-theme="pond"] .ms-ico{background:#7affc0;box-shadow:inset -3px -3px 0 #2a8a6a,0 0 0 1px #0a0505}.map-switch[data-theme="foxwood"] .ms-ico{background:#b8b8e0;box-shadow:inset -3px -3px 0 #c8242c,0 0 0 1px #0a0505}.map-switch[data-theme="cloud"] .ms-ico{background:#e8eaff;box-shadow:inset -3px -3px 0 #8a90c8,0 0 0 1px #0a0505}.map-switch[data-theme="palace"] .ms-ico{background:#ffd54a;box-shadow:inset -3px -3px 0 #a8701a,0 0 0 1px #0a0505}.map-switch[data-theme="blossom"] .ms-ico{background:#ff9ab8;box-shadow:inset -3px -3px 0 #a8406a,0 0 0 1px #0a0505}.map-switch[data-theme="canyon"] .ms-ico{background:#d8dcea;box-shadow:inset -3px -3px 0 #6a6e88,0 0 0 1px #0a0505}.map-switch{flex-wrap:wrap}.map-switch.locked .ms-ico{filter:grayscale(1) brightness(.6)}.map-switch .map-lock-hint{flex-basis:100%;display:block;margin-top:3px;font-size:11px;line-height:1.3;color:#ffb0a0;white-space:normal;text-align:left}.map-switch .map-lock-hint.hidden{display:none}body.map-locked #titleCanvas{filter:brightness(.38) grayscale(.55)}';document.head.appendChild(st)}
 if(mapBtn){mapBtn.addEventListener("click",()=>{switchMap();mapBtn.blur()});syncMapBtn()}
 
 /* ================= 웨이브(NIGHT) 스킵 + 단축키 설정 ================= */
@@ -4376,11 +4385,11 @@ return{play,ending:(cb,id)=>play(cb,endScenes(id))}})();
 /* ================= 기록 · 업적 · 도전과제 (localStorage 영구 저장) ================= */
 const rec=(()=>{let lastGain=1;
 const KEY="ps_save_v1",mem={};
-const def=()=>({rk:{},best:{time:0,kills:0,level:1,night:1,clear:0,floor:0,floorHard:0,endNight:0,rush:0},total:{runs:0,kills:0,time:0,wins:0,winsHard:0,chests:0,rush:0},bosses:{},ach:{},coins:0,coinsEarned:0,evo40:{},clearBy:{},title:"",kt:{}});
+const def=()=>({rk:{},best:{time:0,kills:0,level:1,night:1,clear:0,floor:0,floorHard:0,endNight:0,rush:0},total:{runs:0,kills:0,time:0,wins:0,winsHard:0,chests:0,rush:0},bosses:{},ach:{},coins:0,coinsEarned:0,evo40:{},clearBy:{},title:"",kt:{},maps:{v:1,all:false}});
 const COIN_PER_CLEAR=1; // 클리어 1회당 획득 코인
 const store={get(){try{return localStorage.getItem(KEY)}catch(_){return mem[KEY]||null}},set(v){try{localStorage.setItem(KEY,v)}catch(_){mem[KEY]=v}}};
 let sv=def();
-try{const r=JSON.parse(store.get());if(r&&typeof r==="object"){const d=def();sv={best:{...d.best,...r.best},total:{...d.total,...r.total},bosses:{...r.bosses},ach:{...r.ach},coins:Math.max(0,r.coins|0),coinsEarned:Math.max(0,r.coinsEarned|0),evo40:{...r.evo40},clearBy:{...r.clearBy},kt:{...r.kt},rk:{...r.rk},title:typeof r.title==="string"?r.title:""}}}catch(_){}
+try{const r=JSON.parse(store.get());if(r&&typeof r==="object"){const d=def();sv={best:{...d.best,...r.best},total:{...d.total,...r.total},bosses:{...r.bosses},ach:{...r.ach},coins:Math.max(0,r.coins|0),coinsEarned:Math.max(0,r.coinsEarned|0),evo40:{...r.evo40},clearBy:{...r.clearBy},kt:{...r.kt},rk:{...r.rk},title:typeof r.title==="string"?r.title:"",maps:r.maps&&typeof r.maps==="object"?{v:1,all:!!r.maps.all}:{v:1,all:((r.total&&r.total.runs)|0)>0||Object.keys(r.bosses||{}).length>0}};if(!r.maps)store.set(JSON.stringify(sv))}}catch(_){}
 let dirty=false,acc=0,toasts=[],toastT=0;
 const save=()=>{if(!dirty)return;dirty=false;store.set(JSON.stringify(sv))};
 const BN={mb_queen:"균사 여왕",mb_golem:"용암 골렘",mb_whale:"빙산 고래",mb_giant:"모래 거인",mb_fox:"꽃보라 구미호",mb_haetae:"청동 해태",mb_storm:"뇌운 거인",mb_catfish:"늪의 대왕 메기",mb_goblin:"도깨비 대장",witch:"혼등의 마녀",king:"재의 왕",lord:"서리 박쥐 군주",guardian:"얼음 바위 수호자",owl:"그믐달 올빼미",warden:"탑의 수문장",astra:"흑룡왕 아스트라",taotie:"탐식의 흉수 도철",hundun:"형체 없는 혼돈"};
@@ -4468,7 +4477,7 @@ const api={tick,
  chest(){sv.total.chests++;dirty=true;check();save()},
  coins:()=>sv.coins,coinImg:()=>coinImg,addCoins(n,earned){if(!(n>0))return;sv.coins+=n;if(earned)sv.coinsEarned+=n;dirty=true;save();refreshCoin()},
  // 해금 조건: 스토리 이지 = 기본 · 스토리 하드/마법의 탑 이지 = 스토리 이지 클리어 · 마법의 탑 하드 = 탑 이지 100F 돌파(101F 도달)
-evo40(id){if(!id||sv.evo40[id])return;sv.evo40[id]=Date.now();dirty=true;check();save()},evo40Of:()=>sv.evo40,clearOf:id=>sv.clearBy[id]||0,best:()=>sv.best,rushDone(t){sv.total.rush=(sv.total.rush||0)+1;if(!sv.best.rush||t<sv.best.rush)sv.best.rush=t;dirty=true;check();save()},achBonus(){const o={atk:0,hp:0,xp:0,spd:0,pick:0};for(const a of L)if(done(a)){const r=achReward(a);o[r.k]+=r.v}return o},rankPos(board,pos,count){if(!(pos>0))return;const R=sv.rk;let ch=false;const all=/_all$/.test(board),daily=/^daily_/.test(board);if(all||daily){if(!R.best||pos<R.best){R.best=pos;ch=true}if(count>=3&&pos<=3&&!R.top3){R.top3=1;ch=true}if(count>=3&&pos===1&&!R.top1){R.top1=1;ch=true}}if(daily&&count>=3&&pos===1&&!R.daily1){R.daily1=1;ch=true}if(ch){dirty=true;check();save()}},kill(t){if(!t)return;sv.kt[t]=(sv.kt[t]||0)+1;dirty=true;if(window.__qAdd){if(MAPMOB[t])window.__qAdd("mapmob",1);else if(t==="elite")window.__qAdd("elite",1)}},kt:()=>sv.kt,bossN:()=>sv.bosses,hwangOpen:()=>GUARD4.every(id=>sv.evo40[id]),hwangAt:()=>GUARD4.every(id=>sv.evo40[id])?Math.max(...GUARD4.map(id=>+sv.evo40[id]||0)):0,
+evo40(id){if(!id||sv.evo40[id])return;sv.evo40[id]=Date.now();dirty=true;check();save()},evo40Of:()=>sv.evo40,clearOf:id=>sv.clearBy[id]||0,best:()=>sv.best,rushDone(t){sv.total.rush=(sv.total.rush||0)+1;if(!sv.best.rush||t<sv.best.rush)sv.best.rush=t;dirty=true;check();save()},achBonus(){const o={atk:0,hp:0,xp:0,spd:0,pick:0};for(const a of L)if(done(a)){const r=achReward(a);o[r.k]+=r.v}return o},rankPos(board,pos,count){if(!(pos>0))return;const R=sv.rk;let ch=false;const all=/_all$/.test(board),daily=/^daily_/.test(board);if(all||daily){if(!R.best||pos<R.best){R.best=pos;ch=true}if(count>=3&&pos<=3&&!R.top3){R.top3=1;ch=true}if(count>=3&&pos===1&&!R.top1){R.top1=1;ch=true}}if(daily&&count>=3&&pos===1&&!R.daily1){R.daily1=1;ch=true}if(ch){dirty=true;check();save()}},kill(t){if(!t)return;sv.kt[t]=(sv.kt[t]||0)+1;dirty=true;if(window.__qAdd){if(MAPMOB[t])window.__qAdd("mapmob",1);else if(t==="elite")window.__qAdd("elite",1)}},kt:()=>sv.kt,bossN:()=>sv.bosses,mapAll:()=>!!(sv.maps&&sv.maps.all),hwangOpen:()=>GUARD4.every(id=>sv.evo40[id]),hwangAt:()=>GUARD4.every(id=>sv.evo40[id])?Math.max(...GUARD4.map(id=>+sv.evo40[id]||0)):0,
  title:()=>titleOf(sv.title)&&done(L.find(a=>a.id===sv.title))?titleOf(sv.title):null,refreshTitle:()=>refreshTitle(),
 easyClears:()=>Math.max(0,(sv.total.wins||0)-(sv.total.winsHard||0)),
 floorEasy:()=>Math.max(sv.best.floorEasy||0,(sv.best.floor||0)>(sv.best.floorHard||0)?(sv.best.floor||0):0),
@@ -6103,6 +6112,11 @@ const VIEW={h:540,minW:864,maxW:1440},LOW={fps:30,sec:4};
 (()=>{const _b=rec.boss;rec.boss=function(type){const first=type==="mb_fox"&&!((rec.bossN()||{}).mb_fox>0);const r=_b.apply(this,arguments);
  if(first&&!chars.owned("gumiho")&&state){state.banner={text:tx("🦊 구미호가 동료가 되고 싶어 해요! (플레이 → 캐릭터)","🦊 The Gumiho wants to join you! (Play → Characters)"),t:4}}return r}})();
 
+/* ================= 🗺 맵 해금 알림: 맵 보스를 처음 잡으면 다음 맵이 열려요 ================= */
+(()=>{const _b=rec.boss;rec.boss=function(type){const th=Object.keys(MAP_KEY).find(k=>MAP_KEY[k]===type),was=th?mapOpen(th):true;const r=_b.apply(this,arguments);
+ if(th&&!was&&mapOpen(th)&&state){const msg=tx("🗺 새 맵이 열렸어요: "+mapName(th)+" (타이틀 배경 버튼)","🗺 New map unlocked: "+mapName(th)+" (title background button)");if(state.banner&&state.banner.t>0)setTimeout(()=>{if(state)state.banner={text:msg,t:3.6}},2600);else state.banner={text:msg,t:3.6}}
+ try{syncMapBtn()}catch(_){}return r}})();
+try{syncMapBtn()}catch(_){}
 /* 봉인의 부적: 레벨이 오를 때마다 공격력 +SEAL_PER (지금 레벨만큼 바로 적용) */
 const SEAL_PER=.005;
 function sealTick(){const p=state&&state.p;if(!p||!p.evoSeal)return;const L=state.level||1;if(L>(p.sealLv||0)){p.dmgMul=(p.dmgMul||1)+SEAL_PER*(L-(p.sealLv||0));p.sealLv=L}}
