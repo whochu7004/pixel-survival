@@ -82,7 +82,7 @@ for(const t of ["pointerup","pointercancel","lostpointercapture"])zone.addEventL
 })();
 const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,joyFixed:true,autoLow:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
 const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(_){}};
-const MAP_THEMES=["forest","burnt","frozen","canyon","blossom","palace","cloud","pond"];
+const MAP_THEMES=["forest","burnt","frozen","canyon","blossom","palace","cloud","pond","foxwood"];
 const themeOf=()=>dailyRun&&dailyRun.map?dailyRun.map:MAP_THEMES.includes(settings.mapTheme)?settings.mapTheme:"forest";
 /* ===== 언어 (한국어 / English) ===== */
 if(settings.lang!=="en")settings.lang="ko";
@@ -678,7 +678,8 @@ const MAPMOB={
  pixie:{map:"blossom",hp:1.5,r:8,speed:62,touch:6,xp:8,cap:6,keep:170,cd:3.5,healR:110,heal:.3,color:"#ff8ac0"},                               // 꽃잎 요정: 거리를 두고 주변 적의 체력을 회복시킴
  lion:{map:"palace",hp:6,r:13,speed:24,touch:16,xp:10,cap:8,taken:.4,wake:170,windup:.4,leap:.55,awake:2.2,awakeSpd:72,rest:1.5,color:"#b8b0a0"}, // 돌사자 석상: 돌일 땐 피해 60% 감소, 가까이 가면 깨어나 덮침
  cloudsp:{map:"cloud",hp:2,r:10,speed:58,touch:9,xp:6,cap:12,every:3.5,mist:1.3,mistSpd:1.6,color:"#f4f8ff"},                                  // 구름 정령: 가끔 안개로 흩어져 공격이 통하지 않음
- frog:{map:"pond",hp:1.8,r:9,speed:46,touch:9,xp:5,cap:14,sit:.9,hop:.42,hopSpd:240,pop:6,popSpd:95,popDmg:6,color:"#5ad87a"}};               // 연잎 개구리: 폴짝 뛰어 다가오고, 쓰러지면 독 물방울 6개를 사방으로 튀김                                 // 구름 정령: 가끔 안개로 흩어져 공격이 통하지 않음
+ frog:{map:"pond",hp:1.8,r:9,speed:46,touch:9,xp:5,cap:14,sit:.9,hop:.42,hopSpd:240,pop:6,popSpd:95,popDmg:6,color:"#5ad87a"},
+ mask:{map:"foxwood",hp:1.6,r:9,speed:50,touch:8,xp:6,cap:10,every:3.2,fade:.4,near:[100,150],color:"#e8303a"}};               // 여우 탈: 잠깐 사라졌다가 바로 옆에 다시 나타남 (사라진 동안은 공격이 안 통해요)               // 연잎 개구리: 폴짝 뛰어 다가오고, 쓰러지면 독 물방울 6개를 사방으로 튀김                                 // 구름 정령: 가끔 안개로 흩어져 공격이 통하지 않음
 const MAPMOB_RATE={from:20,base:.06,ramp:1500,max:.18};
 function mapMobRoll(){if(state.mode==="tower"||state.time<MAPMOB_RATE.from)return null;const th=themeOf(),type=Object.keys(MAPMOB).find(k=>MAPMOB[k].map===th);if(!type)return null;
  const R=MAPMOB_RATE,ch=Math.min(R.max,R.base+(state.time-R.from)/R.ramp*(R.max-R.base));if(Math.random()>=ch*(dailyRun&&DAILY_MODS[dailyRun.mod].mm||1))return null;
@@ -717,6 +718,10 @@ function mapMobAI(e,dt,ux,uy,d){const C=MAPMOB[e.mm],p=state.p,sl=e.slowT>0?.45:
   if(e.ms!==1){e.mz=0;if(!inMap(e))mv(1);else if(e.mt<=0){e.ms=1;e.mt=C.hop;e.mdx=ux;e.mdy=uy}}
   else{e.x+=e.mdx*C.hopSpd*sl*dt;e.y+=e.mdy*C.hopSpd*sl*dt;e.mz=Math.sin(clamp(1-e.mt/C.hop,0,1)*Math.PI)*16;
    if(e.mt<=0){e.ms=0;e.mz=0;e.mt=C.sit*rand(.8,1.25);for(let i=0;i<4;i++)state.particles.push({x:e.x+rand(-8,8),y:e.y+e.r,vx:rand(-30,30),vy:rand(-30,-10),life:.35,max:.35,color:"#7fd0e8",size:2})}}}
+ else if(e.mm==="mask"){
+  if(e.ms===0){mv(1);if(e.mt<=0&&inMap(e)){e.ms=1;e.mt=C.fade;e.ghost=true;e.immune=true;e.damage=0}}
+  else if(e.ms===1){if(e.mt<=0){const a=rand(0,6.283),r=rand(C.near[0],C.near[1]);burst(e.x,e.y,"#ffb0b0",6);e.x=clamp(p.x+Math.cos(a)*r,20,WW-20);e.y=clamp(p.y+Math.sin(a)*r,40,WH-20);e.ms=2;e.mt=C.fade}}
+  else{if(e.mt<=0){e.ms=0;e.ghost=false;e.immune=false;e.damage=C.touch;e.mt=C.every*rand(.8,1.25)}}}
  else if(e.mm==="cloudsp"){if(e.mmist>0)mv(C.mistSpd);else{mv(1);if(e.mt<=0&&inMap(e)){e.mmist=C.mist;e.immune=true;e.ghost=true;e.damage=0;burst(e.x,e.y-6,"#e8f0ff",10)}}}
  else mv(1);
  e.x=clamp(e.x,20,WW-20);e.y=clamp(e.y,40,WH-20)}
@@ -1659,6 +1664,7 @@ SP.pixie=pack(["...oo..oo...","..oPPooPPo..",".oPPPPPPPPo.",".oPpFFFFpPo.","..oF
 SP.lion=pack(["....oooooooo....","..ooMMMMMMMMoo..",".oMMmMMMMMMmMMo.","oMMmooooooooomMo","oMMoSSSSSSSSoMMo","oMmoSeeSSeeSomMo","oMMoSewSSewSoMMo","oMmoSSSnnSSSomMo","oMMoSSmmmmSSoMMo",".oMMooSSSSooMMo.","..oMMMooooMMMo..",".oSSSoSSSSoSSSo.",".oSSSoSSSSoSSSo.",".oooo.oooo.oooo."],{o:"#1e1a14",M:"#8a8478",m:"#5e584e",S:"#b8b0a0",e:"#2a2620",w:"#ffd54a",n:"#3a342a"});
 SP.lionBase=pack(["oPPPPPPPPPPPPPPPPo","oppppppppppppppppo","oooooooooooooooooo"],{o:"#1e1a14",P:"#c8a04a",p:"#8a6a2a"});
 SP.cloudsp=pack([".....oooo.......","...ooCCCCoo.ooo.","..oCCCCCCCCooCCo",".oCCCCCCCCCCCCCo","oCCCeCCCCeCCCCCo","oCCkeCCCCekCCCCo","oCCCCCmmCCCCCCCo","occCCCCCCCCCCcco",".occcCCCCCCcccco","..ooccccccccooo.","....oooooooo...."],{o:"#8a9ac8",C:"#f4f8ff",c:"#c8d4f0",e:"#4a5a8a",k:"#ffc0d0",m:"#7a8ab8"});
+SP.mask=pack(["...oo..oo...","..oWWooWWo..",".oWWWWWWWWo.","oWRWWWWWWRWo","oWWeeWWeeWWo","oWWWWWWWWWWo",".oWWWRRWWWo.","..oWWWWWWo..","...oWWWWo...","....oRRo....","....oRRo....",".....oo....."],{o:"#3a1010",W:"#fff4e8",R:"#e8303a",e:"#1a0808"});
 SP.frog=pack(["...oo....oo...","..oWeo..oeWo..",".oGGGGooGGGGo.","oGGGGGGGGGGGGo","oGgGGGGGGGGgGo","oGGmmmmmmmmGGo",".oGGGGGGGGGGo.","oGGYYYYYYYYGGo","oGoYYYYYYYYoGo","oo.oooooooo.oo"],{o:"#0e2a18",G:"#5ad87a",g:"#2a8a4a",W:"#ffffff",e:"#0e1a10",m:"#1a5a30",Y:"#d8f0a0"});
 function drawMapMob(e,t,im){const C=MAPMOB[e.mm];
  if(e.mm==="shroom"){const s=e.mkid?.6:1;ctx.fillRect(-10*s,e.r-2,20*s,4);ctx.globalAlpha=1;
@@ -1682,6 +1688,9 @@ function drawMapMob(e,t,im){const C=MAPMOB[e.mm];
  else if(e.mm==="frog"){const z=Math.round(e.mz||0);ctx.fillRect(-9,e.r,18,3);ctx.globalAlpha=1;
   if(!z){ctx.fillStyle="#2a7a4a";ctx.beginPath();ctx.ellipse(0,e.r,15,5,0,0,6.283);ctx.fill();ctx.fillStyle="#3a9a5a";ctx.beginPath();ctx.ellipse(-1,e.r-1,13,4,0,0,6.283);ctx.fill();ctx.fillStyle="#123a28";ctx.fillRect(0,e.r-5,2,5)}
   const sq=e.ms===1?0:Math.sin(t*6+e.ph)*.05;ctx.translate(0,e.r-z);ctx.scale(1+sq,z?1.12:1-sq);ctx.drawImage(im,-14,-20)}
+ else if(e.mm==="mask"){const by=-8+Math.round(Math.sin(t*3+e.ph)*3),f=e.ms===1?Math.max(0,e.mt/MAPMOB.mask.fade):e.ms===2?1-Math.max(0,e.mt/MAPMOB.mask.fade):1;ctx.globalAlpha=.3*f;ctx.fillRect(-7,e.r+2,14,3);
+  ctx.save();ctx.globalCompositeOperation="lighter";ctx.globalAlpha=(.18+.08*Math.sin(t*6+e.ph))*f;ctx.fillStyle="#7ad0ff";ctx.beginPath();ctx.arc(0,by,15,0,6.283);ctx.fill();ctx.restore();
+  ctx.globalAlpha=f;ctx.translate(0,by);ctx.scale(1+(1-f)*.4,1-(1-f)*.3);ctx.drawImage(im,-12,-12)}
  else if(e.mm==="cloudsp"){const by=-6+Math.round(Math.sin(t*2.5+e.ph)*3),m=e.mmist>0;ctx.globalAlpha=m?.12:.3;ctx.fillRect(-10,e.r+2,20,3);
   ctx.globalAlpha=m?.3+.1*Math.sin(t*20):1;ctx.translate(0,by);if(m)ctx.scale(1.25+Math.sin(t*9)*.08,.8);ctx.drawImage(im,-16,-16);
   if(m&&Math.random()<.3)state.particles.push({x:e.x+rand(-14,14),y:e.y+by+rand(-8,6),vx:rand(-14,14),vy:rand(-14,4),life:.4,max:.4,color:"#e8f0ff",size:2})}}
@@ -1694,6 +1703,7 @@ SP.mb_fox=pack(["..o.........o.......", ".ofo.......ofo......", ".offoooooooffo.
 SP.mb_haetae=pack(["....oo........oo....", "...oGGo......oGGo...", "...oGGGooooooGGGo...", "..oGGBBBBBBBBBBGGo..", ".oGgBBBBBBBBBBBBgGo.", ".oGBBeEBBBBBBeEBBGo.", ".oGBBEEBBBBBBEEBBGo.", ".oGgBBBBBbbBBBBBgGo.", "..oGBBrrrrrrrrBBGo..", "..oGGBBBBBBBBBBGGo..", "...oGGgGGGGGGgGGo...", "..oBBoBBBTTBBBoBBo..", ".oBBBoBBBBBBBBoBBBo.", ".oBbBoBBbBBbBBoBbBo.", ".oBBBoBBBBBBBBoBBBo.", "..ooooBBBooBBBoooo..", ".....oBBBooBBBo.....", "....oooooooooooo...."],{"o": "#1a1206", "B": "#b0783a", "b": "#7a5020", "G": "#ffd54a", "g": "#c8a040", "e": "#fff4c0", "E": "#2a1206", "r": "#ff6a3a", "T": "#3ac8a0"});
 SP.mb_storm=pack(["........oooo..........", ".....oooCCCCooo.......", "...ooCCCCCCCCCCoo.oo..", "..oCCCCCCCCCCCCCCoCCo.", ".oCCCCCCCCCCCCCCCCCCCo", "oCCCCeeCCCCCCeeCCCCCCo", "oCCCCeeCCCCCCeeCCCCCCo", "oCCCCCCCCddCCCCCCCCCCo", "occCCCCCdCCdCCCCCCCcco", ".occcCCCCCCCCCCCCcccco", "..ooccccccccccccccooo.", "....ooooooooooooooo...", "......yY....Yy........", ".....yY......Yy.......", "......Y......Y........"],{"o": "#3a4a7a", "C": "#e8eeff", "c": "#a8b8e0", "d": "#7080b0", "e": "#1a2040", "y": "#fff2a0", "Y": "#ffd54a"});
 SP.mb_catfish=pack(["......oooooooooo........","....ooKKKKKKKKKKoo....oo","..ooKKKKKKkKKkKKKKoo.oKo",".oKKKKKKKKKKKKKKKKKKooKo","oKKeEKKKKKKKKKKKKKKKKKKo","oKKEEKKKKKKKKKKKKKKKoKKo","mmmmmmKKKKKKKKKKKKKKooKo","wBBBBBBBBBBBBBBBBBBBo.oo","w.oBBBBbBBBbBBBBBBoo....","w..ooBBBBBBBBBBBoo......",".w...ooooooooooo........","..w....................."],{o:"#06180f",K:"#3a5a3a",k:"#6a9a6a",e:"#ffe070",E:"#0a1a0a",m:"#1a0a08",B:"#a8c890",b:"#7a9a6a",w:"#d8f0c0"});
+SP.mb_goblin=pack(["..........oHo...........",".........oHHHo..........","......ohhhhhhhhhho......",".....ohhRRRRRRRRhho.....",".....oRReeRRRReeRRo.....",".....oRReERRRReERRo.....",".....oRRRRRrrRRRRRo.....",".....oRotttttotRo...cco.","......oRRRRRRRRo...ccCo.","....ooRRBBBBBBRRoo.cCCo.","...oRRoBbBBbBBoRRoCCCo..","...oRRoBBbBBbBoRRRRCo...","....ooBBBbBBBBBo.oooo...",".....oBBo...oBBo........",".....oRRo...oRRo........","....ooooo...ooooo......."],{o:"#1a0808",R:"#d8402a",r:"#ff7a5a",H:"#ffe8a0",h:"#2a1a3a",e:"#ffffff",E:"#1a0808",t:"#fff8e0",C:"#8a5a2a",c:"#5a3a18",B:"#ffb04a",b:"#2a1a0a"});
 SP.toad=pack(TOAD,TOAD_PAL);SP.wisp=pack(WISP,WISP_PAL);SP.witch=pack(WITCH_ROWS,WITCH_PAL);
 /* ===== 이그니 진화 (Lv20 화룡 / Lv40 염제룡) — 외형 스프라이트 ===== */
 const IGN_EVO=[null,
@@ -2742,6 +2752,50 @@ const bush=(x,y,r)=>{disc(g,ev(x+3),ev(y+5),r,"#08140e");disc(g,ev(x),ev(y),r,"#
 const P=[];for(let x=-10;x<WW+30;x+=26){P.push([x+pr(-6,6),pr(-4,16),pr(18,26)]);P.push([x+13+pr(-6,6),WH-pr(0,16),pr(18,26)])}for(let y=24;y<WH-10;y+=26){P.push([pr(-4,14),y+pr(-6,6),pr(18,26)]);P.push([WW-pr(0,14),y+13+pr(-6,6),pr(18,26)])}
 P.sort((a,b)=>a[1]-b[1]);for(const [x,y,r] of P)bush(x,y,Math.round(r/2)*2);
 return c};
+/* 구미호의 맵: 달빛 여우 숲 — 은빛 억새 들판 · 달빛 흙길 · 붉은 홍살문 · 여우 굴 · 석등 · 한가운데 서낭당 */
+const mkFoxBg=()=>{
+const c=document.createElement("canvas");c.k=BG_RES;c.width=Math.ceil(WW/BG_RES);c.height=Math.ceil(WH/BG_RES);const g=(x=>(x.scale(1/BG_RES,1/BG_RES),x))(c.getContext("2d")),R=rng(9191),pr=(a,b)=>a+R()*(b-a),ri=(a,b)=>Math.floor(pr(a,b+1)),ev=v=>Math.round(v/2)*2,S2=WORLD_SCALE*WORLD_SCALE;
+const base=["#162426","#182a2a","#14221f","#1a2a2c"];
+for(let y=0;y<WH;y+=TILE)for(let x=0;x<WW;x+=TILE){g.fillStyle=base[Math.floor(R()*4)];g.fillRect(x,y,TILE,TILE);for(let i=0;i<5;i++){g.fillStyle=R()<.5?"#0e1a1a":"#243a38";g.fillRect(x+Math.floor(R()*15)*2,y+Math.floor(R()*15)*2,2,2)}}
+const cx0=ev(WW/2),cy0=ev(WH/2),free=(x,y,m)=>Math.abs(y-pathY(x))>=(m||34)&&Math.hypot(x-cx0,y-cy0)>=170;
+// 달빛이 고인 풀밭 얼룩
+for(let n=0;n<36*S2;n++){const x=ev(pr(0,WW)),y=ev(pr(0,WH)),r=ri(8,18)*2;disc(g,x,y,r,"#1c3032");disc(g,x-2,y-2,Math.max(2,r-6),"#22383a")}
+// 은빛 억새 덤불
+const pampas=(x,y,n)=>{g.fillStyle="#0c1616";g.fillRect(x-10,y,20,2);const lean=R()<.5?-2:2;for(let k=0;k<n;k++){const dx=ev(pr(-10,10)),h=ri(7,16)*2;for(let j=0;j<h;j+=2){const o=Math.round(lean*(j/h)*(j/h)*3/2)*2;g.fillStyle=j>h-8?"#8a8aa8":"#3a4a52";g.fillRect(x+dx+o,y-j,2,2)}const ox=Math.round(lean*1.5)*2;g.fillStyle="#b8b8d4";g.fillRect(x+dx+ox,y-h-4,2,6);g.fillStyle="#e4e4f4";g.fillRect(x+dx+ox+lean,y-h-6,2,4)}};
+for(let n=0;n<48*S2;n++){const x=ev(pr(40,WW-40)),y=ev(pr(60,WH-40));if(!free(x,y,40))continue;pampas(x,y,ri(4,7))}
+// 달빛 흙길
+for(let x=-20;x<WW+24;x+=4)disc(g,x,Math.round(pathY(x)),28,"#0c1416");
+for(let x=-20;x<WW+24;x+=4)disc(g,x,Math.round(pathY(x)),24,"#3a3a48");
+for(let x=-20;x<WW+24;x+=4)disc(g,x,Math.round(pathY(x)),15,"#4a4a5c");
+for(let x=0;x<WW;x+=ri(14,30)){const y=ev(pathY(x)+pr(-14,14));g.fillStyle=R()<.5?"#5a5a6e":"#2e2e3a";g.fillRect(x,y,ri(2,4)*2,2)}
+// 홍살문: 길을 가로질러 서 있는 붉은 문
+const gate=(x,y)=>{g.fillStyle="#0a0e10";g.fillRect(x-42,y+30,84,5);for(const s of[-1,1]){const px=x+s*34;g.fillStyle="#2a2a30";g.fillRect(px-6,y+24,12,8);g.fillStyle="#3a0a10";g.fillRect(px-4,y-60,8,86);g.fillStyle="#b8202a";g.fillRect(px-3,y-58,6,84);g.fillStyle="#e8504a";g.fillRect(px-3,y-58,2,84)}
+ g.fillStyle="#3a0a10";g.fillRect(x-42,y-58,84,8);g.fillStyle="#b8202a";g.fillRect(x-40,y-57,80,6);g.fillStyle="#3a0a10";g.fillRect(x-36,y-46,72,5);g.fillStyle="#b8202a";g.fillRect(x-34,y-45,68,3);
+ for(let k=0;k<9;k++){const ax=x-28+k*7;g.fillStyle="#3a0a10";g.fillRect(ax-1,y-80,4,24);g.fillStyle="#d83a3a";g.fillRect(ax,y-78,2,22);g.fillStyle="#ffd54a";g.fillRect(ax,y-84,2,6)}
+ g.fillStyle="#ffd54a";g.fillRect(x-6,y-70,12,8);g.fillStyle="#2a5ab8";g.fillRect(x-4,y-68,4,4);g.fillStyle="#e8303a";g.fillRect(x,y-68,4,4)};
+for(let x=600;x<WW-200;x+=ri(900,1300))gate(ev(x),ev(pathY(x)));
+// 여우 굴 · 석등 · 돌무더기 · 여우불 이끼
+for(let n=0;n<40*S2;n++){const x=ev(pr(60,WW-60)),y=ev(pr(80,WH-60));if(!free(x,y,48))continue;const q=R();
+ if(q<.22){disc(g,x,y+4,22,"#0c1414");disc(g,x,y,20,"#2a2e26");disc(g,x-4,y-4,12,"#3a3e32");g.fillStyle="#050808";g.beginPath();g.ellipse(x+2,y+6,9,6,0,0,6.283);g.fill();g.fillStyle="#1a1e18";g.fillRect(x-6,y+10,16,2)}
+ else if(q<.4){g.fillStyle="#0c1414";g.fillRect(x-8,y+8,16,3);g.fillStyle="#4a4e5a";g.fillRect(x-3,y-2,6,10);g.fillStyle="#5a5e6a";g.fillRect(x-7,y-12,14,10);g.fillStyle="#7ad0ff";g.fillRect(x-4,y-10,8,5);g.fillStyle="#e8fbff";g.fillRect(x-1,y-9,2,3);g.fillStyle="#6a6e7a";g.fillRect(x-9,y-16,18,4);g.fillStyle="#4a4e5a";g.fillRect(x-5,y-20,10,4);g.fillStyle="#7a7e8a";g.fillRect(x-1,y-22,2,2)}
+ else if(q<.55){for(const [dx,dy,r] of [[0,6,10],[-6,0,8],[6,0,8],[0,-6,7],[0,-12,5]]){disc(g,x+dx,y+dy+2,r,"#0c1414");disc(g,x+dx,y+dy,r,"#4a4e58");disc(g,x+dx-2,y+dy-2,Math.max(2,r-4),"#5e6270")}}
+ else if(q<.8)pampas(x,y,ri(6,10));
+ else{for(let k=0;k<4;k++){g.fillStyle=k%2?"#7ad0ff":"#3a6a8a";g.fillRect(ev(x+pr(-10,10)),ev(y+pr(-8,8)),2,2)}}}
+// 한가운데: 서낭당 — 오래된 나무 · 오색 천 · 돌무더기 · 작은 당집
+{const cx=cx0,cy=cy0;disc(g,cx,cy+10,150,"#0c1414");disc(g,cx,cy,142,"#1c2e2e");disc(g,cx,cy,120,"#22383a");
+ for(let k=0;k<20;k++){const a=k*.314,r=128;pampas(ev(cx+Math.cos(a)*r),ev(cy+Math.sin(a)*r*.85),ri(5,8))}
+ disc(g,cx+60,cy+30,22,"#0c1414");for(const [dx,dy,r] of [[0,10,16],[-10,0,13],[10,0,13],[0,-10,11],[0,-20,8]]){disc(g,cx+60+dx,cy+30+dy,r,"#4a4e58");disc(g,cx+58+dx,cy+28+dy,Math.max(2,r-5),"#5e6270")}
+ g.fillStyle="#1a0e08";g.fillRect(cx-10,cy-30,20,60);g.fillStyle="#3a2414";g.fillRect(cx-8,cy-30,16,58);g.fillStyle="#4a3020";g.fillRect(cx-8,cy-30,4,58);
+ for(const [dx,dy,r] of [[0,-60,56],[-40,-40,40],[40,-44,42],[-20,-86,36],[24,-84,38]]){disc(g,cx+dx,cy+dy+6,r,"#08100e");disc(g,cx+dx,cy+dy,r,"#16302a");disc(g,cx+dx-8,cy+dy-8,Math.round(r*.6/2)*2,"#1e3e34")}
+ const RB=["#e8303a","#2a5ab8","#ffd54a","#f4f4f4","#3aa84a"];for(let k=0;k<26;k++){const a=-2.9+k*.12,x=ev(cx+Math.cos(a)*44),y=ev(cy-40+Math.sin(a)*30);g.fillStyle=RB[k%5];g.fillRect(x,y,4,ri(10,22))}
+ g.fillStyle="#e8e0c8";for(let k=0;k<14;k++)g.fillRect(ev(cx-46+k*7),ev(cy-6+Math.sin(k)*3),4,6);
+ g.fillStyle="#0c1414";g.fillRect(cx-78,cy+20,40,4);g.fillStyle="#3a2a20";g.fillRect(cx-76,cy-6,36,26);g.fillStyle="#5a4030";g.fillRect(cx-74,cy-4,32,22);g.fillStyle="#1a0e08";g.fillRect(cx-62,cy+4,8,14);g.fillStyle="#2a3a3a";g.fillRect(cx-82,cy-14,48,10);g.fillStyle="#3a4e4e";g.fillRect(cx-80,cy-14,44,4);g.fillStyle="#7ad0ff";g.fillRect(cx-60,cy+8,4,4)}
+// 테두리: 어두운 소나무 덤불
+const bush=(x,y,r)=>{disc(g,ev(x+3),ev(y+5),r,"#060c0c");disc(g,ev(x),ev(y),r,"#142424");disc(g,ev(x-r*.25),ev(y-r*.3),Math.round(r*.65/2)*2,"#1c3232");disc(g,ev(x-r*.4),ev(y-r*.45),Math.max(2,Math.round(r*.3/2)*2),"#26403e")};
+const P=[];for(let x=-10;x<WW+30;x+=26){P.push([x+pr(-6,6),pr(-4,16),pr(18,26)]);P.push([x+13+pr(-6,6),WH-pr(0,16),pr(18,26)])}for(let y=24;y<WH-10;y+=26){P.push([pr(-4,14),y+pr(-6,6),pr(18,26)]);P.push([WW-pr(0,14),y+13+pr(-6,6),pr(18,26)])}
+P.sort((a,b)=>a[1]-b[1]);for(const [x,y,r] of P)bush(x,y,Math.round(r/2)*2);
+return c};
+
 /* 탑의 돌기둥: 플레이어와 일반 적이 통과하지 못하는 장애물 */
 const TOWER_ROCKS=[];
 function rockPush(o,r){let hit=null;for(const k of TOWER_ROCKS){let dx=o.x-k.x,dy=o.y-k.y,d=Math.hypot(dx,dy);const m=k.r+r;if(d<.01){dx=1;dy=0;d=1}if(d<m){o.x=k.x+dx/d*m;o.y=k.y+dy/d*m;hit={nx:dx/d,ny:dy/d}}}return hit}
@@ -2773,7 +2827,7 @@ const wall=(x,y,w,h)=>{g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillSty
 wall(0,0,WW,28);wall(0,WH-24,WW,24);wall(0,0,26,WH);wall(WW-26,0,26,WH);
 return c};
 let bg;const bgCache={};
-function applyBg(){if(gameMode==="tower"){bg=bgCache.tower||(bgCache.tower=mkTowerBg());return}const th=themeOf();bg=bgCache[th]||(bgCache[th]=th==="burnt"?mkBurntBg():th==="frozen"?mkFrozenBg():th==="canyon"?mkCanyonBg():th==="blossom"?mkBlossomBg():th==="palace"?mkPalaceBg():th==="cloud"?mkCloudBg():th==="pond"?mkPondBg():mkForestBg())}
+function applyBg(){if(gameMode==="tower"){bg=bgCache.tower||(bgCache.tower=mkTowerBg());return}const th=themeOf();bg=bgCache[th]||(bgCache[th]=th==="burnt"?mkBurntBg():th==="frozen"?mkFrozenBg():th==="canyon"?mkCanyonBg():th==="blossom"?mkBlossomBg():th==="palace"?mkPalaceBg():th==="cloud"?mkCloudBg():th==="pond"?mkPondBg():th==="foxwood"?mkFoxBg():mkForestBg())}
 applyBg();
 /* ===== 미니맵 (오른쪽 아래) ===== */
 /* ===== 미니맵: 플레이어 주변만 보여 주는 정사각형 레이더 (오른쪽 위) =====
@@ -2782,10 +2836,10 @@ const MM_SIZE=112,MM_RANGE=2200;let MM_X=W-MM_SIZE-12;const MM_Y=60,MM_W=MM_SIZE
 const MM_K=MM_SIZE/MM_RANGE;let mmWorld=null,mmKey="";
 function mmBase(){const key=state.mode+WW+"x"+WH+themeOf();if(mmWorld&&mmKey===key)return mmWorld;mmKey=key;
  const c=document.createElement("canvas");c.width=Math.ceil(WW*MM_K);c.height=Math.ceil(WH*MM_K);const g=c.getContext("2d");
- const T=state.mode==="tower",th=themeOf(),col=T?["#3a3742","#17151c"]:th==="burnt"?["#2a1c1a","#120a0a"]:th==="frozen"?["#3a4a5a","#16202a"]:th==="canyon"?["#2e2c38","#121016"]:th==="blossom"?["#1f3330","#2a0e1c"]:th==="palace"?["#2c2620","#5a1410"]:th==="cloud"?["#343a66","#8a90c8"]:th==="pond"?["#1a3028","#0a1a12"]:["#2a2024","#150d10"];
+ const T=state.mode==="tower",th=themeOf(),col=T?["#3a3742","#17151c"]:th==="burnt"?["#2a1c1a","#120a0a"]:th==="frozen"?["#3a4a5a","#16202a"]:th==="canyon"?["#2e2c38","#121016"]:th==="blossom"?["#1f3330","#2a0e1c"]:th==="palace"?["#2c2620","#5a1410"]:th==="cloud"?["#343a66","#8a90c8"]:th==="pond"?["#1a3028","#0a1a12"]:th==="foxwood"?["#182a2a","#0c1414"]:["#2a2024","#150d10"];
  g.fillStyle=col[0];g.fillRect(0,0,c.width,c.height);g.fillStyle=col[1];const e=Math.max(2,Math.round(40*MM_K));g.fillRect(0,0,c.width,e);g.fillRect(0,c.height-e,c.width,e);g.fillRect(0,0,e,c.height);g.fillRect(c.width-e,0,e,c.height);
  if(T){g.fillStyle="#24222c";for(const k of TOWER_ROCKS){g.beginPath();g.arc(k.x*MM_K,k.y*MM_K,Math.max(1.5,k.r*MM_K),0,6.283);g.fill()}}
- else{g.fillStyle=th==="frozen"?"#7a96ac":th==="canyon"?"#6a6478":th==="blossom"?"#6e7a72":th==="palace"?"#c8902a":th==="cloud"?"#dde0f0":th==="pond"?"#8a6a40":"#6a5438";for(let x=0;x<c.width;x++)g.fillRect(x,Math.round(pathY(x/MM_K)*MM_K)-1,1,2)}
+ else{g.fillStyle=th==="frozen"?"#7a96ac":th==="canyon"?"#6a6478":th==="blossom"?"#6e7a72":th==="palace"?"#c8902a":th==="cloud"?"#dde0f0":th==="pond"?"#8a6a40":th==="foxwood"?"#5a5a70":"#6a5438";for(let x=0;x<c.width;x++)g.fillRect(x,Math.round(pathY(x/MM_K)*MM_K)-1,1,2)}
  return mmWorld=c}
 function mmIcon(rows,pal,x,y){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const k=r[i];if(k!==".")ctx.fillStyle=pal[k],ctx.fillRect(x+i,y+j,1,1)}})}
 const MM_CHEST=[".ooooooo.","obbbbbbbo","obbbbbbbo","oyyyhyyyo","obbbhbbbo","obbbbbbbo",".ooooooo."],MM_CHEST_PAL={o:"#1a0d08",b:"#b8622e",y:"#ffd54a",h:"#fff4c0"};
@@ -3029,6 +3083,9 @@ const SHARD_ROWS=["...b...","..bcb..",".bcwcb.","bcwccdb","bcccddb","bcccddb","b
 const mkShard=pal=>{const c=document.createElement("canvas");c.width=7;c.height=10;const g=c.getContext("2d");SHARD_ROWS.forEach((r,y)=>{for(let x=0;x<7;x++){const k=r[x];if(k!=="."){g.fillStyle=pal[k];g.fillRect(x,y,1,1)}}});return c};
 const SHARDS={small:mkShard({b:"#5a1410",c:"#ff6a3a",w:"#fff2d8",d:"#d03a22"}),big:mkShard({b:"#6a3a00",c:"#ffd54a",w:"#fffbe6",d:"#f0a020"})};
 function drawFlies(){const t=performance.now()/1000;
+ if(themeOf()==="foxwood"&&state.mode!=="tower"){let i=0;ctx.save();for(const f of flies){if(++i>120)break;
+  const x=cam.x+(((f.x+Math.cos(t*f.s*.7+f.a)*f.r)%W)+W)%W,y=cam.y+(((f.y+Math.sin(t*f.s+f.a)*f.r*.6-t*6)%H)+H)%H,b=Math.max(0,Math.sin(t*(1+f.s)+f.a*3)),X=Math.round(x),Y=Math.round(y);
+  if(i%3===0){ctx.globalAlpha=.25+b*.6;ctx.fillStyle="#7ad0ff";ctx.fillRect(X-1,Y-1,3,3);ctx.fillRect(X,Y-3,1,2);ctx.fillStyle="#e8fbff";ctx.fillRect(X,Y,1,1)}else{ctx.globalAlpha=.12+b*.3;ctx.fillStyle=i%2?"#e8e8f8":"#b8b8d8";ctx.fillRect(X,Y,2,1)}}ctx.restore();ctx.globalAlpha=1;return}
  if(themeOf()==="pond"&&state.mode!=="tower"){let i=0;ctx.save();for(const f of flies){if(++i>140)break;
   if(i%5===0){const sp=10+f.s*12,x=cam.x+((f.x+t*sp)%(W+120)+W+120)%(W+120)-60,y=cam.y+(((f.y+Math.sin(t*f.s*.6+f.a)*14)%H)+H)%H;ctx.globalAlpha=.07+.04*Math.sin(t*.8+f.a);ctx.fillStyle="#c8f0e0";ctx.fillRect(Math.round(x)-30,Math.round(y),60,4);ctx.fillRect(Math.round(x)-16,Math.round(y)-3,32,3)}
   else{const x=cam.x+(((f.x+Math.cos(t*f.s+f.a)*f.r)%W)+W)%W,y=cam.y+(((f.y+Math.sin(t*f.s*1.3+f.a)*f.r*.7)%H)+H)%H,b=Math.max(0,Math.sin(t*(1.2+f.s)+f.a*3));ctx.globalAlpha=.15+b*.7;ctx.fillStyle=f.s>.9?"#e8fff4":"#9affd8";ctx.fillRect(Math.round(x),Math.round(y),2,2)}}ctx.restore();ctx.globalAlpha=1;return}
@@ -3729,20 +3786,58 @@ for(let i=0;i<170;i++){const x=pr(0,TW),h=ri(8,24),d=R()<.5?-1:1;for(let k=0;k<h
 pad(26,236,28,false,"#2a7a4a","#1e5a36");pad(366,234,22,true,"#2a7a4a","#1e5a36");
 for(const [x,y,s] of SHROOMS)if(s===2)lantern(x,y,s);
 return{bg:bgc,fg:fgc}};
+/* 구미호의 맵 타이틀: 달빛 여우 숲 — 큰 보름달 · 은빛 억새 언덕 · 붉은 홍살문 · 서낭당 나무와 오색 천 · 여우 굴 */
+const buildFoxScene=()=>{
+const mk=()=>{const k=document.createElement("canvas");k.width=TW;k.height=TH;return k},bgc=mk(),fgc=mk(),R=rng(7171);
+let c=bgc.getContext("2d");
+const pr=(a,b)=>a+R()*(b-a),ri=(a,b)=>Math.floor(pr(a,b+1)),BY=[[0,.5],[.75,.25]];
+const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))};
+const dsc=(x,y,r,col)=>disc(c,Math.round(x),Math.round(y),Math.max(1,Math.round(r)),col);
+const band=(y0,y1,cols)=>{for(let y=y0;y<y1;y+=2){const q=(y-y0)/(y1-y0)*(cols.length-1),i=Math.min(cols.length-2,Math.floor(q)),fr=q-i;for(let x=0;x<TW;x+=2)rect(x,y,2,2,fr>BY[(y>>1)&1][(x>>1)&1]?cols[i+1]:cols[i])}};
+// 하늘 · 보름달
+band(0,140,["#0a0818","#120e26","#1a1634","#241e44","#2e2a52","#3a3a5e"]);
+c.globalAlpha=.08;for(const r of [52,40,30])dsc(96,52,r,"#fff4d8");c.globalAlpha=1;dsc(96,52,20,"#fff0c8");dsc(93,49,17,"#fffaea");rect(100,56,4,3,"#ecdcb0");rect(88,54,3,3,"#efe2bc");rect(96,44,3,2,"#efe2bc");
+for(let i=0;i<5;i++){const y=30+i*9;c.globalAlpha=.25;rect(120+i*20,y,60+i*10,2,"#4a4a70");c.globalAlpha=1}
+// 먼 산 · 억새 언덕
+const ridge=(base,amp,f,seed,col)=>{for(let x=0;x<TW;x+=2){const y=Math.round((base-Math.abs(Math.sin(x*f+seed))*amp-Math.sin(x*f*2.7+seed)*amp*.3)/2)*2;rect(x,y,2,TH-y,col)}};
+ridge(128,34,.017,2,"#1a1a34");ridge(140,20,.03,5,"#16202c");
+band(140,TH,["#1c2c30","#18282a","#142224","#101c1e"]);
+for(let i=0;i<260;i++){const x=ri(0,TW),y=ri(142,178),h=ri(4,10);rect(x,y-h,1,h,R()<.5?"#5a5a78":"#6a6a88");rect(x+(R()<.5?-1:1),y-h-2,1,3,"#c8c8e0")}
+// 흙길 (tpath를 따라)
+for(let k=0;k<=60;k++){const t=k/60,p=tpath(t),w=4+t*10;rect(p.x-w,p.y,w*2,3,"#0c1214");rect(p.x-w+1,p.y-1,w*2-2,3,"#3a3a4a");rect(p.x-w*.5,p.y-1,w,2,"#4a4a5c")}
+// 서낭당 나무 (왼쪽 위 언덕)
+rect(42,96,6,52,"#1a0e08");rect(43,96,3,52,"#3a2414");for(const [x,y,r] of [[45,90,20],[30,100,14],[60,98,15],[38,80,14],[54,80,13]]){dsc(x,y+2,r,"#08100e");dsc(x,y,r,"#16302a");dsc(x-3,y-3,Math.round(r*.55),"#1e3e34")}
+const RB=["#e8303a","#2a5ab8","#ffd54a","#f4f4f4","#3aa84a"];for(let k=0;k<12;k++){const x=28+k*3.4,y=104+Math.sin(k*1.3)*3;rect(x,y,2,ri(6,11),RB[k%5])}
+for(const [dx,dy,r] of [[0,6,7],[-5,0,5],[5,0,5],[0,-5,4]]){dsc(68+dx,150+dy,r,"#2a2e38");dsc(67+dx,149+dy,Math.max(1,r-2),"#4a4e5a")}
+// 홍살문 (LM)
+{const x=317,y=158;rect(x-30,y+2,60,3,"#06080a");for(const s of[-1,1]){const px=x+s*22;rect(px-4,y-2,8,6,"#2a2a30");rect(px-3,y-46,6,46,"#3a0a10");rect(px-2,y-45,4,45,"#c8242c");rect(px-2,y-45,1,45,"#ff6a5a")}
+ rect(x-30,y-48,60,6,"#3a0a10");rect(x-29,y-47,58,4,"#c8242c");rect(x-24,y-38,48,4,"#3a0a10");rect(x-23,y-37,46,2,"#c8242c");
+ for(let k=0;k<9;k++){const ax=x-20+k*5;rect(ax-1,y-66,3,18,"#3a0a10");rect(ax,y-64,1,16,"#e8404a");rect(ax,y-69,1,4,"#ffd54a")}
+ rect(x-4,y-58,8,6,"#ffd54a");rect(x-3,y-57,3,4,"#2a5ab8");rect(x,y-57,3,4,"#e8303a")}
+// 석등 두 개
+for(const sx of [276,360]){const y=160;rect(sx-5,y,10,3,"#06080a");rect(sx-2,y-8,4,8,"#4a4e5a");rect(sx-5,y-16,10,8,"#5a5e6a");rect(sx-3,y-14,6,4,"#7ad0ff");rect(sx-1,y-13,2,2,"#e8fbff");rect(sx-6,y-19,12,3,"#6a6e7a");rect(sx-3,y-22,6,3,"#4a4e5a")}
+// 여우 굴
+dsc(214,176,12,"#0c1414");dsc(214,174,11,"#2a2e26");dsc(211,171,6,"#3a3e32");c.fillStyle="#050808";c.beginPath();c.ellipse(216,178,5,4,0,0,6.283);c.fill();
+// ---- 앞 풍경 ----
+c=fgc.getContext("2d");
+rect(0,TH-3,TW,3,"#0a1214");
+for(let i=0;i<200;i++){const x=pr(0,TW),h=ri(10,30),d=R()<.5?-1:1;for(let k=0;k<h;k++)rect(x+d*Math.round(k*k*.007),TH-k,1,1,k>h-4?"#9a9ab8":"#2e3a44");rect(x+d*Math.round(h*h*.007)-1,TH-h-4,2,5,"#d8d8ee");if(R()<.4)rect(x+d*Math.round(h*h*.007),TH-h-6,1,2,"#f4f4ff")}
+for(const [x,y,s] of SHROOMS)if(s===2){rect(x-3,y-10,6,10,"#4a4e5a");rect(x-4,y-14,8,4,"#7ad0ff");rect(x-5,y-16,10,2,"#6a6e7a")}
+return{bg:bgc,fg:fgc}};
 // 용소 폭포 물줄기 · 물보라 (타이틀 · 엔딩 공용)
 function drawFalls(g,t){g.save();for(let i=0;i<18;i++){const x=306+((i*7)%24),L=8+(i%3)*6,y=46+((t*95+i*37)%(110-L));g.globalAlpha=.6;g.fillStyle=i%2?"#e8fbff":"#bfefff";g.fillRect(x,Math.round(y),1+(i%2),L)}
  g.globalCompositeOperation="lighter";for(let i=0;i<10;i++){const u=(t*.8+i/10)%1,x=318+Math.sin(i*2.3)*(8+u*16),y=156-u*14;g.globalAlpha=(1-u)*.5;g.fillStyle="#e8fff8";g.fillRect(Math.round(x),Math.round(y),2,2)}
  g.globalAlpha=.25+.12*Math.sin(t*3);g.fillStyle="#9affd8";g.fillRect(314,150,8,8);g.globalAlpha=.6+.3*Math.sin(t*3);g.fillStyle="#c8fff0";g.fillRect(317,153,2,2);
  for(let i=0;i<5;i++){g.globalAlpha=.2+.15*Math.sin(t*2+i);g.fillStyle="#a8e8d8";g.fillRect(Math.round(68+Math.sin(t*1.3+i)*3),140+i*4,12-i*2,1)}g.restore()}
 const titleScenes={};let titleScene;
-const sceneOf=th=>titleScenes[th]||(titleScenes[th]=th==="burnt"?buildBurntScene():th==="frozen"?buildFrozenScene():th==="canyon"?buildCanyonScene():th==="blossom"?buildBlossomScene():th==="palace"?buildPalaceScene():th==="cloud"?buildCloudScene():th==="pond"?buildPondScene():buildForestScene());
+const sceneOf=th=>titleScenes[th]||(titleScenes[th]=th==="burnt"?buildBurntScene():th==="frozen"?buildFrozenScene():th==="canyon"?buildCanyonScene():th==="blossom"?buildBlossomScene():th==="palace"?buildPalaceScene():th==="cloud"?buildCloudScene():th==="pond"?buildPondScene():th==="foxwood"?buildFoxScene():buildForestScene());
 function applyTitleScene(){titleScene=sceneOf(themeOf())}
 applyTitleScene();
 const mkFog=(col)=>{const k=document.createElement("canvas");k.width=TW;k.height=44;const g=k.getContext("2d"),R=rng(5);g.fillStyle=col;for(let i=0;i<16;i++){const cx=Math.round(R()*TW),cy=12+Math.round(R()*20),rx=24+Math.round(R()*36),h=4+Math.round(R()*5);for(let dy=-h;dy<=h;dy+=2){const w=Math.round(rx*Math.sqrt(1-(dy/h)**2)/2)*2;for(const o of [-TW,0,TW])g.fillRect(cx+o-w,cy+dy,w*2,2)}}return k};const fogTex=mkFog("#a9d8cc"),fogBurn=mkFog("#b07a68"),fogIce=mkFog("#d8eeff"),fogSilver=mkFog("#d0d0ea"),fogPink=mkFog("#ffd8e4"),fogGold=mkFog("#f0d090"),fogCloud=mkFog("#ffe8f0"),fogPond=mkFog("#c8f0e0");
 const tstars=[];while(tstars.length<90){const x=Math.floor(rand(0,TW)),y=Math.floor(rand(0,118));if(Math.hypot(x-312,y-46)<26)continue;tstars.push({x,y,s:rand(.8,2.6),p:rand(0,6.28),c:Math.random()<.25?"#fff3c0":"#cfe8ff",big:Math.random()<.08})}
 const tflies=Array.from({length:56},()=>({x:rand(8,TW-8),y:rand(40,TH-10),a:rand(0,6.28),s:rand(.25,.8),r:rand(6,24),b:rand(0,6.28),z:Math.random()<.25?2:1}));
 function drawTitle(t){
-const burnt=themeOf()==="burnt",frozen=themeOf()==="frozen",canyon=themeOf()==="canyon",blossom=themeOf()==="blossom",palace=themeOf()==="palace",cloudT=themeOf()==="cloud",pondT=themeOf()==="pond",FG=burnt?fogBurn:frozen?fogIce:canyon?fogSilver:blossom?fogPink:palace?fogGold:cloudT?fogCloud:pondT?fogPond:fogTex;
+const burnt=themeOf()==="burnt",frozen=themeOf()==="frozen",canyon=themeOf()==="canyon",blossom=themeOf()==="blossom",palace=themeOf()==="palace",cloudT=themeOf()==="cloud",pondT=themeOf()==="pond",foxT=themeOf()==="foxwood",FG=burnt?fogBurn:frozen?fogIce:canyon?fogSilver:blossom?fogPink:palace?fogGold:cloudT?fogCloud:pondT?fogPond:fogTex;
 const g=tg;g.globalCompositeOperation="source-over";g.globalAlpha=1;g.drawImage(titleScene.bg,0,0);
 for(const s of tstars){if((blossom||cloudT)&&s.y>70)continue;if(pondT&&Math.hypot(s.x-74,s.y-42)<20)continue;g.globalAlpha=(.35+.65*(.5+.5*Math.sin(t*s.s+s.p)))*(burnt?.3:blossom?.4:1);g.fillStyle=s.c;g.fillRect(s.x,s.y,1,1);if(s.big){g.fillRect(s.x-1,s.y,3,1);g.fillRect(s.x,s.y-1,1,3)}}
 if(frozen&&titleScene.aur){g.globalCompositeOperation="lighter";g.globalAlpha=.55+.25*Math.sin(t*.7);g.drawImage(titleScene.aur,Math.round(Math.sin(t*.25)*6),0);g.globalAlpha=.3+.2*Math.sin(t*1.1+1);g.drawImage(titleScene.aur,Math.round(-Math.sin(t*.31)*9)-4,4);g.globalCompositeOperation="source-over"}
@@ -3753,13 +3848,13 @@ const sh=(t%13)/1.1;if(sh<1)for(let k=0;k<12;k++){g.globalAlpha=(1-k/12)*(1-sh*.
 g.globalAlpha=.1;const fx=(t*5)%TW;g.drawImage(FG,fx-TW,146);g.drawImage(FG,fx,146);
 g.globalAlpha=.07;const fx2=-((t*3)%TW);g.drawImage(FG,fx2,186);g.drawImage(FG,fx2+TW,186);
 // 굴뚝 연기
-g.fillStyle="#7c6a74";for(let i=0;i<6;i++){const ph=(t*.12+i/6)%1;g.globalAlpha=(canyon||blossom||palace||cloudT||pondT?0:frozen?.25:.4)*(1-ph);disc(g,Math.round((318+Math.sin(ph*7+i)*3+ph*10)/2)*2,Math.round(((frozen?127:96)-ph*40)/2)*2,Math.max(1,Math.round(1.5+ph*3)),"#7c6a74")}
+g.fillStyle="#7c6a74";for(let i=0;i<6;i++){const ph=(t*.12+i/6)%1;g.globalAlpha=(canyon||blossom||palace||cloudT||pondT||foxT?0:frozen?.25:.4)*(1-ph);disc(g,Math.round((318+Math.sin(ph*7+i)*3+ph*10)/2)*2,Math.round(((frozen?127:96)-ph*40)/2)*2,Math.max(1,Math.round(1.5+ph*3)),"#7c6a74")}
 // 불빛
 g.globalCompositeOperation="lighter";
 const fl=.75+.1*Math.sin(t*9)+.05*Math.sin(t*23.3);
 if(burnt){g.globalAlpha=.22+.05*Math.sin(t*1.3);g.drawImage(GL.warm,-40,118,TW+80,64);g.globalAlpha=.1;g.drawImage(GL.warm,0,168,TW,70)}
 if(pondT){g.globalAlpha=fl*.8;g.drawImage(GL.jadeBig,318-45,152-45);g.globalAlpha=fl*.4;g.drawImage(GL.jadeBig,318-45,162-12,90,24)}
-else if(frozen||canyon||blossom||palace||cloudT){g.globalAlpha=fl*.7;g.drawImage(GL.warm,(frozen?316:318)-45,(canyon?150:blossom?138:palace?128:cloudT?128:155)-45);if(palace){g.globalAlpha=fl*.45;g.drawImage(GL.warm,318-30,84-30,60,60)}g.globalAlpha=fl*.4;g.drawImage(GL.warm,(canyon?318:316)-45,162-12,90,24)}else{g.globalAlpha=fl*.75;g.drawImage(GL.warm,318-45,149-45);g.globalAlpha=fl*.45;g.drawImage(GL.warm,318-45,160-14,90,28);g.globalAlpha=fl*.6;g.drawImage(GL.warm,318-45,98-45)}
+else if(frozen||canyon||blossom||palace||cloudT||foxT){g.globalAlpha=fl*.7;g.drawImage(GL.warm,(frozen?316:318)-45,(canyon?150:blossom?138:palace?128:cloudT?128:foxT?118:155)-45);if(palace){g.globalAlpha=fl*.45;g.drawImage(GL.warm,318-30,84-30,60,60)}g.globalAlpha=fl*.4;g.drawImage(GL.warm,(canyon?318:316)-45,162-12,90,24)}else{g.globalAlpha=fl*.75;g.drawImage(GL.warm,318-45,149-45);g.globalAlpha=fl*.45;g.drawImage(GL.warm,318-45,160-14,90,28);g.globalAlpha=fl*.6;g.drawImage(GL.warm,318-45,98-45)}
 SHROOMS.forEach(([x,y,s,k],i)=>{g.globalAlpha=(burnt?.7:.5)+.2*Math.sin(t*1.7+i);g.drawImage(pondT?GL.jade:frozen?GL.ice:canyon?GL.silver:blossom||palace||cloudT?GL.warm:k?GL.purple:GL.cyan,x-22*s,y-4*s-22*s,44*s,44*s)});
 g.globalCompositeOperation="source-over";
 // 이그니
@@ -3858,14 +3953,14 @@ if(e.key==="Escape"&&m){closeAndRefocus();return}
 if(e.key==="ArrowDown"||e.key==="ArrowUp"){const bs=[...(m||$("mainMenu")).querySelectorAll("button")].filter(b=>b.offsetParent!==null),i=bs.indexOf(document.activeElement),n=i<0?0:(i+(e.key==="ArrowDown"?1:-1)+bs.length)%bs.length;if(bs.length)bs[n].focus({preventScroll:true});e.preventDefault()}});
 $("startButton").addEventListener("click",()=>{if(document.body.classList.contains("touch")&&!fsOn())toggleFs()});
 /* ---- 타이틀 배경(맵) 전환: 재의 숲 ⇄ 불타버린 땅 ---- */
-const MAP_NAMES={forest:"재의 숲",burnt:"불타버린 땅",frozen:"얼어붙은 북해",canyon:"은빛 억새 협곡",blossom:"봄비 벚꽃 계곡",palace:"오방천궁",cloud:"구름 성소",pond:"안개 용소"},MAP_NAMES_EN={forest:"Ashen Woods",burnt:"Scorched Land",frozen:"Frozen North Sea",canyon:"Silver Grass Canyon",blossom:"Spring Rain Blossom Valley",palace:"Celestial Palace of the Five",cloud:"Cloud Sanctuary",pond:"Misty Dragon Pool"},mapName=th=>(isEN()?MAP_NAMES_EN:MAP_NAMES)[th];
+const MAP_NAMES={forest:"재의 숲",burnt:"불타버린 땅",frozen:"얼어붙은 북해",canyon:"은빛 억새 협곡",blossom:"봄비 벚꽃 계곡",palace:"오방천궁",cloud:"구름 성소",pond:"안개 용소",foxwood:"달빛 여우 숲"},MAP_NAMES_EN={forest:"Ashen Woods",burnt:"Scorched Land",frozen:"Frozen North Sea",canyon:"Silver Grass Canyon",blossom:"Spring Rain Blossom Valley",palace:"Celestial Palace of the Five",cloud:"Cloud Sanctuary",pond:"Misty Dragon Pool",foxwood:"Moonlit Fox Forest"},mapName=th=>(isEN()?MAP_NAMES_EN:MAP_NAMES)[th];
 const mapBtn=$("mapSwitch"),mapLabel=$("mapSwitchLabel");
 let mapSwapping=false;
 function syncMapBtn(){if(!mapBtn)return;const th=themeOf();mapBtn.dataset.theme=th;mapLabel.textContent=mapName(th);mapBtn.setAttribute("aria-label",tx("타이틀 배경 변경: 현재 ","Change title background: now ")+mapName(th))}
 function switchMap(){if(mapSwapping)return;mapSwapping=true;const next=MAP_THEMES[(MAP_THEMES.indexOf(themeOf())+1)%MAP_THEMES.length],cv=$("titleCanvas");
  const swap=()=>{settings.mapTheme=next;saveSettings();applyTitleScene();applyBg();syncMapBtn();mapSwapping=false};
  if(cv.animate&&!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){cv.animate([{filter:"brightness(1)"},{filter:"brightness(0)",offset:.45},{filter:"brightness(1)"}],{duration:480,easing:"ease-in-out"});setTimeout(swap,216)}else swap()}
-{const st=document.createElement("style");st.textContent='.map-switch[data-theme="frozen"] .ms-ico{background:#9fe4ff;box-shadow:inset -3px -3px 0 #3a7aa8,0 0 0 1px #0a0505}.map-switch[data-theme="pond"] .ms-ico{background:#7affc0;box-shadow:inset -3px -3px 0 #2a8a6a,0 0 0 1px #0a0505}.map-switch[data-theme="cloud"] .ms-ico{background:#e8eaff;box-shadow:inset -3px -3px 0 #8a90c8,0 0 0 1px #0a0505}.map-switch[data-theme="palace"] .ms-ico{background:#ffd54a;box-shadow:inset -3px -3px 0 #a8701a,0 0 0 1px #0a0505}.map-switch[data-theme="blossom"] .ms-ico{background:#ff9ab8;box-shadow:inset -3px -3px 0 #a8406a,0 0 0 1px #0a0505}.map-switch[data-theme="canyon"] .ms-ico{background:#d8dcea;box-shadow:inset -3px -3px 0 #6a6e88,0 0 0 1px #0a0505}';document.head.appendChild(st)}
+{const st=document.createElement("style");st.textContent='.map-switch[data-theme="frozen"] .ms-ico{background:#9fe4ff;box-shadow:inset -3px -3px 0 #3a7aa8,0 0 0 1px #0a0505}.map-switch[data-theme="pond"] .ms-ico{background:#7affc0;box-shadow:inset -3px -3px 0 #2a8a6a,0 0 0 1px #0a0505}.map-switch[data-theme="foxwood"] .ms-ico{background:#b8b8e0;box-shadow:inset -3px -3px 0 #c8242c,0 0 0 1px #0a0505}.map-switch[data-theme="cloud"] .ms-ico{background:#e8eaff;box-shadow:inset -3px -3px 0 #8a90c8,0 0 0 1px #0a0505}.map-switch[data-theme="palace"] .ms-ico{background:#ffd54a;box-shadow:inset -3px -3px 0 #a8701a,0 0 0 1px #0a0505}.map-switch[data-theme="blossom"] .ms-ico{background:#ff9ab8;box-shadow:inset -3px -3px 0 #a8406a,0 0 0 1px #0a0505}.map-switch[data-theme="canyon"] .ms-ico{background:#d8dcea;box-shadow:inset -3px -3px 0 #6a6e88,0 0 0 1px #0a0505}';document.head.appendChild(st)}
 if(mapBtn){mapBtn.addEventListener("click",()=>{switchMap();mapBtn.blur()});syncMapBtn()}
 
 /* ================= 웨이브(NIGHT) 스킵 + 단축키 설정 ================= */
@@ -4004,7 +4099,7 @@ const CHAR_END={
   s:[["식음의 그림자가 흩어지자,\n기린은 구름 위 성소를 올려다보았습니다.","As the Chilling Shadow faded,\nthe Qilin looked up toward the sanctuary above the clouds."],["기린이 하늘의 뜻을 전하자,\n상서로운 빛이 내려와 초원에 꽃을 피웠어요.","The Qilin delivered Heaven's mandate,\nand an auspicious light bloomed flowers across the meadow."],["어진 이에게만 모습을 보인다는 기린은\n오늘도 구름 성소에서 세상을 굽어본답니다.","The Qilin, who appears only to the kind-hearted,\nstill watches over the world from the cloud sanctuary."]]}};
 CHAR_END.imugi={th:"pond",name:"천 년의 승천",nameEn:"Ascension After a Thousand Years",t:"이무기, 마침내 용이 되다",te:"The Imugi Becomes a Dragon at Last",d:"그림자를 물리친 날, 이무기는 여의주를 품고 안개 낀 용소에서 하늘로 솟아올랐습니다. 천 년의 꿈이 이루어졌습니다.",de:"On the day the shadow fell, the Imugi held the pearl close and rose from the misty pool into the sky. A thousand-year dream came true.",
  s:[["식음의 그림자가 흩어지자,\n이무기의 품에서 여의주가 환하게 빛났습니다.","As the Chilling Shadow faded,\nthe pearl in the Imugi's coils began to glow."],["모아 온 불씨가 여의주에 스며들자,\n물기둥이 하늘까지 치솟았어요.","The gathered embers seeped into the pearl,\nand a pillar of water surged to the sky."],["천 년을 기다린 이무기는 마침내 용이 되어\n달빛 가득한 하늘을 날아올랐답니다.","After a thousand years of waiting, the Imugi became a dragon\nand soared into the moonlit sky."]]};
-CHAR_END.gumiho={th:"blossom",name:"아홉 꼬리의 약속",nameEn:"The Nine-Tailed Promise",t:"구미호, 사람의 마음을 얻다",te:"The Gumiho Wins a Human Heart",d:"그림자를 물리친 날, 구미호의 아홉 꼬리가 달빛처럼 빛났습니다. 이제 구미호는 숲을 홀리는 대신 숲을 지키기로 했어요.",de:"On the day the shadow fell, the Gumiho's nine tails shone like moonlight. Instead of bewitching the forest, she chose to protect it.",
+CHAR_END.gumiho={th:"foxwood",name:"아홉 꼬리의 약속",nameEn:"The Nine-Tailed Promise",t:"구미호, 사람의 마음을 얻다",te:"The Gumiho Wins a Human Heart",d:"그림자를 물리친 날, 구미호의 아홉 꼬리가 달빛처럼 빛났습니다. 이제 구미호는 숲을 홀리는 대신 숲을 지키기로 했어요.",de:"On the day the shadow fell, the Gumiho's nine tails shone like moonlight. Instead of bewitching the forest, she chose to protect it.",
  s:[["식음의 그림자가 흩어지자,\n구미호의 꼬리 끝마다 푸른 여우불이 켜졌습니다.","As the Chilling Shadow faded,\nblue foxfire lit at the tip of every tail."],["모아 온 불씨가 여우불에 스며들자,\n꽃잎이 달빛을 타고 흩날렸어요.","The gathered embers seeped into the foxfire,\nand petals danced on the moonlight."],["사람을 홀리던 여우는 이제\n숲의 밤길을 밝히는 수호 영수가 되었답니다.","The fox who once bewitched travelers\nnow lights the forest's night roads as its guardian."]]};
 const END_ORDER=["ignis","zhuque","hyunmu","baekho","cheongryong","hwangryong","qilin","imugi","gumiho"];
 const intro=(()=>{
@@ -4190,7 +4285,7 @@ let sv=def();
 try{const r=JSON.parse(store.get());if(r&&typeof r==="object"){const d=def();sv={best:{...d.best,...r.best},total:{...d.total,...r.total},bosses:{...r.bosses},ach:{...r.ach},coins:Math.max(0,r.coins|0),coinsEarned:Math.max(0,r.coinsEarned|0),evo40:{...r.evo40},clearBy:{...r.clearBy},kt:{...r.kt},rk:{...r.rk},title:typeof r.title==="string"?r.title:""}}}catch(_){}
 let dirty=false,acc=0,toasts=[],toastT=0;
 const save=()=>{if(!dirty)return;dirty=false;store.set(JSON.stringify(sv))};
-const BN={mb_queen:"균사 여왕",mb_golem:"용암 골렘",mb_whale:"빙산 고래",mb_giant:"모래 거인",mb_fox:"꽃보라 구미호",mb_haetae:"청동 해태",mb_storm:"뇌운 거인",mb_catfish:"늪의 대왕 메기",witch:"혼등의 마녀",king:"재의 왕",lord:"서리 박쥐 군주",guardian:"얼음 바위 수호자",owl:"그믐달 올빼미",warden:"탑의 수문장",astra:"흑룡왕 아스트라",taotie:"탐식의 흉수 도철",hundun:"형체 없는 혼돈"};
+const BN={mb_queen:"균사 여왕",mb_golem:"용암 골렘",mb_whale:"빙산 고래",mb_giant:"모래 거인",mb_fox:"꽃보라 구미호",mb_haetae:"청동 해태",mb_storm:"뇌운 거인",mb_catfish:"늪의 대왕 메기",mb_goblin:"도깨비 대장",witch:"혼등의 마녀",king:"재의 왕",lord:"서리 박쥐 군주",guardian:"얼음 바위 수호자",owl:"그믐달 올빼미",warden:"탑의 수문장",astra:"흑룡왕 아스트라",taotie:"탐식의 흉수 도철",hundun:"형체 없는 혼돈"};
 /* t: a 업적 / c 도전과제 · g 목표값 · v 현재값 */
 const L=[
 {id:"first",t:"a",n:"첫 불씨",nEn:"First Ember",d:"적을 처음으로 처치하기",dEn:"Defeat your first enemy",g:1,v:(s)=>s?s.kills:0},
@@ -4460,9 +4555,9 @@ refreshBtn();return api})();
 
 /* ================= 도감: 캐릭터 · 적 · 보스 · 맵 (만나거나 처치하면 등록) ================= */
 const codex=(()=>{
-const ENEMIES=[["blob","재 덩이","Ash Blob","가장 흔한 적. 무리 지어 다가와요.","The most common foe. Swarms in groups."],["bat","서리 박쥐","Frost Bat","빠르게 날아들지만 약해요.","Darts in fast, but frail."],["stump","서리 바위","Frost Rock","느리지만 튼튼하고 아파요.","Slow, but tough and hits hard."],["toad","서리 두꺼비","Frost Toad","거리를 두고 얼음 덩이를 뱉어요.","Keeps its distance and spits ice globs."],["wisp","보랏빛 도깨비불","Violet Wisp","주위를 맴돌다 혼불을 쏴요.","Circles you and fires spirit flames."],["shroom","등불 버섯","Glowcap","쓰러지면 작은 버섯 두 마리로 갈라져요.","Splits into two little shrooms when defeated.","forest"],["newt","잿불 도롱뇽","Cinder Newt","멈춰서 달아오르면 곧 짧게 돌진해요.","When it stops and glows, a quick dash is coming.","burnt"],["penguin","썰매 펭귄","Sled Penguin","셋이 함께 나타나 배로 미끄러지며 돌진해요.","Arrives in threes and belly-slides at you.","frozen"],["dustdevil","모래 회오리","Dust Devil","지그재그로 빠르게 다가오고, 닿으면 밀려나요.","Zigzags in fast and shoves you on contact.","canyon"],["pixie","꽃잎 요정","Petal Pixie","거리를 두고 주변 적의 체력을 회복시켜요. 먼저 노리세요.","Keeps away and heals nearby foes. Take it out first.","blossom"],["lion","돌사자 석상","Stone Lion","돌일 때는 단단해요. 가까이 가면 깨어나 덮쳐요.","Tough while stone. Wakes and pounces when you get close.","palace"],["cloudsp","구름 정령","Cloud Spirit","가끔 안개로 흩어져 공격이 통하지 않아요.","Sometimes scatters into mist, immune to attacks.","cloud"],["frog","연잎 개구리","Lily Frog","폴짝 뛰어 다가와요. 쓰러질 때 독 물방울을 사방으로 튀겨요.","Hops toward you. Bursts into venom droplets when defeated.","pond"],["elite","정예","Elite","금빛 기운을 두른 강한 적. 크고 튼튼하며 보상이 많아요.","A strong foe wreathed in gold. Bigger, tougher, richer drops."]];
-const BOSSES=[["king","NIGHT 10","재 덩이를 불러내며 다가오는 재의 왕.","Advances while summoning ash blobs."],["lord","NIGHT 20","조준한 뒤 번개처럼 돌진해요.","Takes aim, then dashes like lightning."],["guardian","NIGHT 30","사방으로 얼음 탄을 흩뿌려요.","Sprays ice shots in every direction."],["owl","NIGHT 40","하늘을 어둡게 덮고 내리꽂혀요.","Darkens the sky and dives down."],["witch","NIGHT 45","혼등을 모두 깨면 결계가 풀려요.","Break every lantern to drop her ward."],["mb_queen",["NIGHT 25 · 재의 숲","NIGHT 25 · Ashen Woods"],"포자를 뿌리고 발밑에서 뿌리를 솟구치게 해요. 등불 버섯을 불러내요.","Scatters spores, erupts roots and calls Glowcaps."],["mb_golem",["NIGHT 25 · 불타버린 땅","NIGHT 25 · Burnt Lands"],"땅을 내리쳐 불길을 퍼뜨리고 용암 웅덩이를 남겨요.","Slams fire across the ground and leaves lava pools."],["mb_whale",["NIGHT 25 · 얼어붙은 북해","NIGHT 25 · Frozen Sea"],"잠수했다가 발밑에서 솟구쳐요. 잠수 중엔 공격이 안 통해요.","Dives and breaches beneath you. Immune while submerged."],["mb_giant",["NIGHT 25 · 은빛 억새 협곡","NIGHT 25 · Silvergrass Canyon"],"바위를 던지고 모래 폭풍으로 끌어당겨요.","Hurls boulders and pulls you in with a sandstorm."],["mb_fox",["NIGHT 25 · 봄비 벚꽃 계곡","NIGHT 25 · Blossom Valley"],"순간이동하며 꽃잎과 여우불을 쏴요.","Blinks around firing petals and foxfire."],["mb_haetae",["NIGHT 25 · 오방천궁","NIGHT 25 · Five-Direction Palace"],"연달아 짓밟고 불길을 내뿜어요. 돌사자를 깨워요.","Stomps in a line, breathes fire and wakes stone lions."],["mb_storm",["NIGHT 25 · 구름 성소","NIGHT 25 · Cloud Sanctuary"],"여러 곳과 일직선으로 벼락을 떨어뜨려요.","Drops lightning on spots and in lines."],["mb_catfish",["NIGHT 25 · 안개 용소","NIGHT 25 · Misty Dragon Pool"],"높이 뛰어올라 덮치고, 물결과 소용돌이를 일으켜요. 진흙 웅덩이를 남겨요.","Leaps onto you, sends out waves and whirlpools, and leaves mud pools."],["shadow","NIGHT 50 · FINAL","숲의 온기를 삼킨 최후의 그림자.","The final shadow that devoured the forest's warmth."],["warden",["마법의 탑 5층마다","Every 5 tower floors"],"룬이 새겨진 돌 골렘.","A rune-carved stone golem."],["astra",["마법의 탑 100층","Tower floor 100"],"탑 꼭대기에 사는 전설의 흑룡왕.","The legendary black dragon king atop the tower."],["taotie",["황룡의 시련 · Lv20","Hwangryong's Trial · Lv20"],"졸개를 삼켜 커져요. 삼키기 전에 졸개를 처치하세요.","Grows by devouring minions — clear them first."],["hundun",["황룡의 시련 · Lv40","Hwangryong's Trial · Lv40"],"속성이 바뀌며 공격이 달라져요. 오행 봉인으로만 질서를 되찾아요.","Shifts elements and attacks. Only a Five-Phase Seal restores order."]];
-const MAPS=[["forest","ignis","불씨가 꺼져 가는 밤의 숲. 둥지로 이어지는 흙길이 있어요.","A night forest where the embers are fading."],["burnt","zhuque","불길이 휩쓸고 간 붉은 대지.","Red earth swept by wildfire."],["frozen","hyunmu","얼음이 떠다니는 북쪽 바다와 이글루.","A northern sea of drifting ice and igloos."],["canyon","baekho","은빛 억새가 흔들리는 서쪽 협곡.","A western canyon of swaying silver grass."],["blossom","cheongryong","봄비가 내리는 동쪽 벚꽃 계곡.","An eastern valley of spring rain and blossoms."],["palace","hwangryong","황금 균열이 흐르는 중앙의 궁궐. 하늘에 황룡이 날아요.","The central palace laced with golden cracks."],["cloud","qilin","구름 바다 위 성소와 금빛 초원. 학이 날아요.","A sanctuary and golden meadow above a sea of clouds."],["pond","imugi","이무기가 천 년을 기다린 안개 낀 연못. 폭포 아래 여의주가 빛나요.","A misty pond where the Imugi waited a thousand years. A pearl glows beneath the falls."]];
+const ENEMIES=[["blob","재 덩이","Ash Blob","가장 흔한 적. 무리 지어 다가와요.","The most common foe. Swarms in groups."],["bat","서리 박쥐","Frost Bat","빠르게 날아들지만 약해요.","Darts in fast, but frail."],["stump","서리 바위","Frost Rock","느리지만 튼튼하고 아파요.","Slow, but tough and hits hard."],["toad","서리 두꺼비","Frost Toad","거리를 두고 얼음 덩이를 뱉어요.","Keeps its distance and spits ice globs."],["wisp","보랏빛 도깨비불","Violet Wisp","주위를 맴돌다 혼불을 쏴요.","Circles you and fires spirit flames."],["shroom","등불 버섯","Glowcap","쓰러지면 작은 버섯 두 마리로 갈라져요.","Splits into two little shrooms when defeated.","forest"],["newt","잿불 도롱뇽","Cinder Newt","멈춰서 달아오르면 곧 짧게 돌진해요.","When it stops and glows, a quick dash is coming.","burnt"],["penguin","썰매 펭귄","Sled Penguin","셋이 함께 나타나 배로 미끄러지며 돌진해요.","Arrives in threes and belly-slides at you.","frozen"],["dustdevil","모래 회오리","Dust Devil","지그재그로 빠르게 다가오고, 닿으면 밀려나요.","Zigzags in fast and shoves you on contact.","canyon"],["pixie","꽃잎 요정","Petal Pixie","거리를 두고 주변 적의 체력을 회복시켜요. 먼저 노리세요.","Keeps away and heals nearby foes. Take it out first.","blossom"],["lion","돌사자 석상","Stone Lion","돌일 때는 단단해요. 가까이 가면 깨어나 덮쳐요.","Tough while stone. Wakes and pounces when you get close.","palace"],["cloudsp","구름 정령","Cloud Spirit","가끔 안개로 흩어져 공격이 통하지 않아요.","Sometimes scatters into mist, immune to attacks.","cloud"],["frog","연잎 개구리","Lily Frog","폴짝 뛰어 다가와요. 쓰러질 때 독 물방울을 사방으로 튀겨요.","Hops toward you. Bursts into venom droplets when defeated.","pond"],["mask","여우 탈","Fox Mask","잠깐 사라졌다가 바로 옆에 다시 나타나요. 사라진 동안은 공격이 안 통해요.","Vanishes for a moment, then reappears right beside you. Immune while vanished.","foxwood"],["elite","정예","Elite","금빛 기운을 두른 강한 적. 크고 튼튼하며 보상이 많아요.","A strong foe wreathed in gold. Bigger, tougher, richer drops."]];
+const BOSSES=[["king","NIGHT 10","재 덩이를 불러내며 다가오는 재의 왕.","Advances while summoning ash blobs."],["lord","NIGHT 20","조준한 뒤 번개처럼 돌진해요.","Takes aim, then dashes like lightning."],["guardian","NIGHT 30","사방으로 얼음 탄을 흩뿌려요.","Sprays ice shots in every direction."],["owl","NIGHT 40","하늘을 어둡게 덮고 내리꽂혀요.","Darkens the sky and dives down."],["witch","NIGHT 45","혼등을 모두 깨면 결계가 풀려요.","Break every lantern to drop her ward."],["mb_queen",["NIGHT 25 · 재의 숲","NIGHT 25 · Ashen Woods"],"포자를 뿌리고 발밑에서 뿌리를 솟구치게 해요. 등불 버섯을 불러내요.","Scatters spores, erupts roots and calls Glowcaps."],["mb_golem",["NIGHT 25 · 불타버린 땅","NIGHT 25 · Burnt Lands"],"땅을 내리쳐 불길을 퍼뜨리고 용암 웅덩이를 남겨요.","Slams fire across the ground and leaves lava pools."],["mb_whale",["NIGHT 25 · 얼어붙은 북해","NIGHT 25 · Frozen Sea"],"잠수했다가 발밑에서 솟구쳐요. 잠수 중엔 공격이 안 통해요.","Dives and breaches beneath you. Immune while submerged."],["mb_giant",["NIGHT 25 · 은빛 억새 협곡","NIGHT 25 · Silvergrass Canyon"],"바위를 던지고 모래 폭풍으로 끌어당겨요.","Hurls boulders and pulls you in with a sandstorm."],["mb_fox",["NIGHT 25 · 봄비 벚꽃 계곡","NIGHT 25 · Blossom Valley"],"순간이동하며 꽃잎과 여우불을 쏴요.","Blinks around firing petals and foxfire."],["mb_haetae",["NIGHT 25 · 오방천궁","NIGHT 25 · Five-Direction Palace"],"연달아 짓밟고 불길을 내뿜어요. 돌사자를 깨워요.","Stomps in a line, breathes fire and wakes stone lions."],["mb_storm",["NIGHT 25 · 구름 성소","NIGHT 25 · Cloud Sanctuary"],"여러 곳과 일직선으로 벼락을 떨어뜨려요.","Drops lightning on spots and in lines."],["mb_catfish",["NIGHT 25 · 안개 용소","NIGHT 25 · Misty Dragon Pool"],"높이 뛰어올라 덮치고, 물결과 소용돌이를 일으켜요. 진흙 웅덩이를 남겨요.","Leaps onto you, sends out waves and whirlpools, and leaves mud pools."],["mb_goblin",["NIGHT 25 · 달빛 여우 숲","NIGHT 25 · Moonlit Fox Forest"],"방망이로 충격파를 일으키고 도깨비불 고리를 날려요. 금은보화를 떨어뜨리고 여우 탈을 불러요.","Club shockwaves, rings of goblin fire, falling treasure and Fox Masks."],["shadow","NIGHT 50 · FINAL","숲의 온기를 삼킨 최후의 그림자.","The final shadow that devoured the forest's warmth."],["warden",["마법의 탑 5층마다","Every 5 tower floors"],"룬이 새겨진 돌 골렘.","A rune-carved stone golem."],["astra",["마법의 탑 100층","Tower floor 100"],"탑 꼭대기에 사는 전설의 흑룡왕.","The legendary black dragon king atop the tower."],["taotie",["황룡의 시련 · Lv20","Hwangryong's Trial · Lv20"],"졸개를 삼켜 커져요. 삼키기 전에 졸개를 처치하세요.","Grows by devouring minions — clear them first."],["hundun",["황룡의 시련 · Lv40","Hwangryong's Trial · Lv40"],"속성이 바뀌며 공격이 달라져요. 오행 봉인으로만 질서를 되찾아요.","Shifts elements and attacks. Only a Five-Phase Seal restores order."]];
+const MAPS=[["forest","ignis","불씨가 꺼져 가는 밤의 숲. 둥지로 이어지는 흙길이 있어요.","A night forest where the embers are fading."],["burnt","zhuque","불길이 휩쓸고 간 붉은 대지.","Red earth swept by wildfire."],["frozen","hyunmu","얼음이 떠다니는 북쪽 바다와 이글루.","A northern sea of drifting ice and igloos."],["canyon","baekho","은빛 억새가 흔들리는 서쪽 협곡.","A western canyon of swaying silver grass."],["blossom","cheongryong","봄비가 내리는 동쪽 벚꽃 계곡.","An eastern valley of spring rain and blossoms."],["palace","hwangryong","황금 균열이 흐르는 중앙의 궁궐. 하늘에 황룡이 날아요.","The central palace laced with golden cracks."],["cloud","qilin","구름 바다 위 성소와 금빛 초원. 학이 날아요.","A sanctuary and golden meadow above a sea of clouds."],["pond","imugi","이무기가 천 년을 기다린 안개 낀 연못. 폭포 아래 여의주가 빛나요.","A misty pond where the Imugi waited a thousand years. A pearl glows beneath the falls."],["foxwood","gumiho","보름달 아래 은빛 억새가 흔들리는 숲. 붉은 홍살문과 서낭당이 있고, 여우불이 떠다녀요.","A forest of silver grass beneath the full moon, with a red gate, a village shrine tree and drifting foxfire."]];
 const pimg={};
 function portrait(type){if(pimg[type])return pimg[type];const c=document.createElement("canvas");c.width=120;c.height=90;const g=c.getContext("2d");g.imageSmoothingEnabled=false;
  const spr=(im,s,dy=0)=>g.drawImage(im,Math.round(60-im.width*s/2),Math.round(48-im.height*s/2+dy),Math.round(im.width*s),Math.round(im.height*s));
@@ -5457,6 +5552,7 @@ const MAPBOSS={
  blossom:{type:"mb_fox",n:"꽃보라 구미호",nEn:"Blossom Nine-Tail",hp:850,r:26,speed:60,damage:20,color:"#ff8ac0",cd:1.9,skills:["blink","petal","foxfire","blink","petal"],d:"순간이동하며 꽃잎을 부채꼴로 날리고, 여우불을 모아 쏴요.",dEn:"Blinks around, fans out petals and fires gathered foxfire."},
  palace:{type:"mb_haetae",n:"청동 해태",nEn:"Bronze Haetae",hp:1050,r:32,speed:38,damage:24,color:"#ffd54a",cd:2.3,skills:["stomp","breath","summon","stomp","breath"],d:"땅을 연달아 짓밟고 불길을 내뿜어요. 돌사자 석상을 깨워요.",dEn:"Stomps in a line, breathes fire and awakens stone lions."},
  pond:{type:"mb_catfish",n:"늪의 대왕 메기",nEn:"Marsh King Catfish",hp:1000,r:32,speed:36,damage:22,color:"#7affc0",cd:2.2,skills:["leap","tide","summon","whirl","mud","tide"],d:"높이 뛰어올라 덮치고, 물결과 소용돌이를 일으켜요. 연잎 개구리를 부르고 진흙 웅덩이를 남겨요.",dEn:"Leaps onto you, sends out waves and whirlpools, calls Lily Frogs and leaves mud pools."},
+ foxwood:{type:"mb_goblin",n:"도깨비 대장",nEn:"Dokkaebi Chief",hp:1000,r:30,speed:40,damage:22,color:"#ff6a3a",cd:2.2,skills:["club","dfire","summon","trick","club","dfire"],d:"방망이로 땅을 내리쳐 충격파를 일으키고, 도깨비불 고리를 날려요. 금은보화를 뚝딱 떨어뜨리고 여우 탈을 불러요.",dEn:"Smashes the ground with its club, sends out rings of goblin fire, conjures falling treasure and calls Fox Masks."},
  cloud:{type:"mb_storm",n:"뇌운 거인",nEn:"Thundercloud Giant",hp:950,r:34,speed:44,damage:20,color:"#fff2a0",cd:2.1,skills:["bolts","line","summon","bolts","line"],d:"번개를 여러 곳에 내리꽂고, 일직선으로 벼락을 떨어뜨려요.",dEn:"Calls lightning on several spots and drops bolts in a line."}};
 const MB_BY_TYPE={};for(const k in MAPBOSS)MB_BY_TYPE[MAPBOSS[k].type]=Object.assign({map:k},MAPBOSS[k]);
 for(const k in MAPBOSS){BOSS_NAME[MAPBOSS[k].type]=MAPBOSS[k].n;BOSS_NAME_EN[MAPBOSS[k].type]=MAPBOSS[k].nEn}
@@ -5496,7 +5592,7 @@ function mbSkill(e,k,ux,uy,d){const p=state.p,C=MB_BY_TYPE[e.mb],P2=!!e.ph2;
  if(typeof audio!=="undefined")audio.sfx(k==="bolts"||k==="line"?"thunder":k==="slam"||k==="quake"||k==="stomp"?"boom":"wave");
  if(k==="spore"){mbRing(e,P2?22:16,120,10,"#9affe0",e.t);if(P2)setTimeout(()=>{if(mbLive(e))mbRing(e,16,150,10,"#3fc8a8",e.t+.2)},450)}
  else if(k==="root"){const n=P2?5:3;for(let i=0;i<n;i++)mbZone(p.x+(i?rand(-90,90):0),p.y+(i?rand(-70,70):0),38,.9+i*.12,22,"#7ad890")}
- else if(k==="summon"){const t=e.mb==="mb_queen"?"shroom":e.mb==="mb_haetae"?"lion":e.mb==="mb_catfish"?"frog":"cloudsp",n=e.mb==="mb_catfish"?(P2?4:3):P2?3:2;for(let i=0;i<n;i++){const a=i*6.283/n+e.t;spawnMapMob(t,clamp(e.x+Math.cos(a)*80,30,WW-30),clamp(e.y+Math.sin(a)*80,50,WH-30))}burst(e.x,e.y,C.color,16)}
+ else if(k==="summon"){const t=e.mb==="mb_queen"?"shroom":e.mb==="mb_haetae"?"lion":e.mb==="mb_catfish"?"frog":e.mb==="mb_goblin"?"mask":"cloudsp",n=e.mb==="mb_catfish"?(P2?4:3):P2?3:2;for(let i=0;i<n;i++){const a=i*6.283/n+e.t;spawnMapMob(t,clamp(e.x+Math.cos(a)*80,30,WW-30),clamp(e.y+Math.sin(a)*80,50,WH-30))}burst(e.x,e.y,C.color,16)}
  else if(k==="slam"){mbZone(e.x,e.y,120,.9,26,"#ff6a1a",{after:()=>{mbRing(e,P2?16:12,180,12,"#ffb04a");state.shake=Math.max(state.shake||0,7)}})}
  else if(k==="lava"){const n=P2?4:3;for(let i=0;i<n;i++)mbZone(p.x+(i?rand(-100,100):0),p.y+(i?rand(-80,80):0),40,.8,14,"#ff4a1a",{pool:5,pdmg:6})}
  else if(k==="charge"){e.mode="charge";e.wind=.55;e.mt=.55+.5;e.cdx=ux;e.cdy=uy;burst(e.x,e.y,"#ff8a3a",12)}
@@ -5516,6 +5612,9 @@ function mbSkill(e,k,ux,uy,d){const p=state.p,C=MB_BY_TYPE[e.mb],P2=!!e.ph2;
  else if(k==="tide"){mbRing(e,P2?20:14,140,12,"#7fd0e8",e.t);setTimeout(()=>{if(mbLive(e))mbRing(e,P2?20:14,105,12,"#c8fff0",e.t+.16)},420)}
  else if(k==="whirl"){e.mode="whirl";e.mt=P2?2.8:2.2;state.banner={text:tx("소용돌이가 빨아들인다!","The whirlpool pulls you in!"),t:1.4}}
  else if(k==="mud"){const n=P2?4:3;for(let i=0;i<n;i++)mbZone(p.x+(i?rand(-100,100):0),p.y+(i?rand(-80,80):0),42,.8,12,"#6a8a3a",{pool:5,pdmg:5,pc:"#3a5a22",pc2:"#9ac860"})}
+ else if(k==="club"){const n=P2?4:3;for(let i=0;i<n;i++)mbZone(e.x+ux*(60+i*58),e.y+uy*(60+i*58),46,.55+i*.2,24,"#ff8a3a",{rock:1});setTimeout(()=>{if(mbLive(e)){mbRing(e,P2?16:12,170,12,"#ffb04a");state.shake=Math.max(state.shake||0,6)}},550+n*200)}
+ else if(k==="dfire"){mbRing(e,P2?14:10,95,12,"#7ad0ff",e.t);setTimeout(()=>{if(mbLive(e))mbRing(e,P2?14:10,125,12,"#c8f0ff",e.t+.3)},380);if(P2)setTimeout(()=>{if(mbLive(e))mbRing(e,12,155,12,"#7ad0ff",e.t+.15)},760)}
+ else if(k==="trick"){const n=P2?6:4;burst(e.x,e.y,"#ffd54a",20);state.banner={text:tx("뚝딱! 금은보화가 쏟아진다!","Ttukttak! Treasure rains down!"),t:1.2};for(let i=0;i<n;i++)mbZone(p.x+(i?rand(-100,100):0),p.y+(i?rand(-80,80):0),36,.85+i*.1,20,"#ffd54a",{rock:1,after:z=>{for(let k=0;k<6;k++){const a=k*1.047;state.eb.push({x:z.x,y:z.y,vx:Math.cos(a)*140,vy:Math.sin(a)*140,r:5,life:2.4,dmg:10,c:"#ffd54a"})}}})}
  else if(k==="line"){const vert=Math.random()<.5,n=9;for(let i=0;i<n;i++){const o=(i-(n-1)/2)*60;mbZone(vert?p.x:p.x+o,vert?p.y+o:p.y,30,.9,22,"#fff2a0",{bolt:1})}}}
 function drawMapBoss(e){const t=state.time,im=e.hit>0?SP[e.mb].f:SP[e.mb].n,S=2,w=im.width*S,h=im.height*S,x=Math.round(e.x),y=Math.round(e.y);
  // 바닥 경고 · 웅덩이
@@ -5628,7 +5727,7 @@ function rushFinish(){const s2=state;s2.rushDone=true;s2.paused=true;s2.eb=[];co
    기록 · 업적 창의 [최근 플레이] 탭에서 캐릭터 · 모드 · 도달 · 시간 · 처치 · 쓰러진 원인 · 많이 고른 강화를 보여 줘요 */
 const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(localStorage.getItem(KEY))||[]}catch(_){L=[]}
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(L))}catch(_){}};
- const EN_NAMES={blob:["재 덩이","Ash Blob"],bat:["서리 박쥐","Frost Bat"],stump:["서리 바위","Frost Rock"],toad:["서리 두꺼비","Frost Toad"],wisp:["보랏빛 도깨비불","Violet Wisp"],shroom:["등불 버섯","Glowcap"],newt:["잿불 도롱뇽","Cinder Newt"],penguin:["썰매 펭귄","Sled Penguin"],dustdevil:["모래 회오리","Dust Devil"],pixie:["꽃잎 요정","Petal Pixie"],lion:["돌사자 석상","Stone Lion"],cloudsp:["구름 정령","Cloud Spirit"],frog:["연잎 개구리","Lily Frog"],lantern:["혼등","Soul Lantern"],eb:["적의 탄환","Enemy shot"]};
+ const EN_NAMES={blob:["재 덩이","Ash Blob"],bat:["서리 박쥐","Frost Bat"],stump:["서리 바위","Frost Rock"],toad:["서리 두꺼비","Frost Toad"],wisp:["보랏빛 도깨비불","Violet Wisp"],shroom:["등불 버섯","Glowcap"],newt:["잿불 도롱뇽","Cinder Newt"],penguin:["썰매 펭귄","Sled Penguin"],dustdevil:["모래 회오리","Dust Devil"],pixie:["꽃잎 요정","Petal Pixie"],lion:["돌사자 석상","Stone Lion"],cloudsp:["구름 정령","Cloud Spirit"],frog:["연잎 개구리","Lily Frog"],mask:["여우 탈","Fox Mask"],mb_goblin:["도깨비 대장","Dokkaebi Chief"],lantern:["혼등","Soul Lantern"],eb:["적의 탄환","Enemy shot"]};
  const nameOf=k=>{if(!k)return"—";if(EN_NAMES[k])return tx(EN_NAMES[k][0],EN_NAMES[k][1]);let n=null;try{n=bossName(k)}catch(_){}return n||k};
  function cause(){const s2=state,p=s2.p;let best=null,bd=1e9;for(const e of s2.enemies){if(e.hp<=0)continue;const d=Math.hypot(e.x-p.x,e.y-p.y)-(e.r||10)*(e.boss?1.5:1);if(d<bd){bd=d;best=e}}
   const nb=(s2.eb||[]).some(b=>Math.hypot(b.x-p.x,b.y-p.y)<40);
