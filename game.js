@@ -5073,7 +5073,31 @@ const quests=(()=>{const KEY="ps_quest_v1";
   if(edge)return tx("엣지 오른쪽 위 ⋯ → 앱 → '이 사이트를 앱으로 설치'를 눌러 주세요. 이미 설치돼 있다면 edge://apps 에서 지운 뒤 다시 해 보세요","Edge menu ⋯ → Apps → 'Install this site as an app'. If it's already installed, remove it at edge://apps and try again");
   return tx("주소창 오른쪽 끝의 설치 아이콘(모니터 모양)을 누르거나, 크롬 ⋮ → '전송, 저장, 공유' → '페이지를 앱으로 설치'를 눌러 주세요. 메뉴에 '애션워드 열기'가 보이면 이미 설치돼 있어요 — chrome://apps 에서 예전 앱(PIXEL SURVIVAL)을 지운 뒤 새로고침하면 다시 설치할 수 있어요","Click the install icon at the right end of the address bar, or Chrome ⋮ → 'Cast, save, and share' → 'Install page as app'. If the menu says 'Open ASHENWYRD', it's already installed — remove the old app at chrome://apps and reload to install again")};
  row.addEventListener("click",async()=>{if(deferred){const d=deferred;deferred=null;try{d.prompt();const r=await d.userChoice;note=r&&r.outcome==="accepted"?tx("설치하고 있어요…","Installing…"):""}catch(_){}paint()}else if(!standalone()){note="👉 "+manualHow();paint();row.animate&&row.animate([{background:"rgba(255,176,74,.35)"},{background:"transparent"}],{duration:700})}else{note="";paint()}});
- paint();const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();note="";paint()}})();
+ paint();const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();note="";paint()}
+ /* ===== 📲 한 판이 끝난 직후 딱 한 번 설치 권유 (첫 판 · 첫 클리어 · "괜찮아요"를 누르면 다시 안 물어봐요) ===== */
+ const IKEY="ps_inst_v1";let I={};try{I=JSON.parse(localStorage.getItem(IKEY))||{}}catch(_){I={}}const isave=()=>{try{localStorage.setItem(IKEY,JSON.stringify(I))}catch(_){}};
+ const ic=document.createElement("style");ic.textContent="#installAsk{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(2,6,4,.55);padding:16px}#installAsk.hidden{display:none}#installAsk .ia{width:min(440px,94vw);text-align:center;padding:18px 18px 14px}#installAsk h2{margin:2px 0 6px}#installAsk .ia-sub{color:#d8c6a0;margin:0 0 10px}#installAsk ul{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px;text-align:left}#installAsk li{border:1px solid #4a3020;background:rgba(255,176,74,.06);padding:7px 10px;color:#f2e8cf}#installAsk li b{color:#ffd54a}#installAsk .ia-how{color:#ffd54a;font-size:.92em;margin:0 0 10px;line-height:1.6}#installAsk .ia-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#installAsk .ia-no{background:none;border:0;color:#8a7a5a;text-decoration:underline;cursor:pointer;font:inherit;padding:8px}";document.head.appendChild(ic);
+ const ov=document.createElement("div");ov.id="installAsk";ov.className="hidden";ov.setAttribute("role","dialog");document.body.appendChild(ov);
+ const inApp=()=>/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+ const shortHow=()=>{const ua=navigator.userAgent,mob=/android|iphone|ipad|ipod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  return ios?tx("Safari 아래 공유 버튼(□↑) → '홈 화면에 추가'","Safari Share (□↑) → 'Add to Home Screen'"):mob?tx("크롬 오른쪽 위 ⋮ → '앱 설치' (또는 '홈 화면에 추가')","Chrome menu ⋮ → 'Install app' (or 'Add to Home screen')"):/Edg\//.test(ua)?tx("엣지 ⋯ → 앱 → '이 사이트를 앱으로 설치'","Edge ⋯ → Apps → 'Install this site as an app'"):tx("주소창 오른쪽 끝의 설치 아이콘(모니터 모양)을 눌러 주세요","Click the install icon at the right end of the address bar")};
+ function close(){ov.classList.add("hidden")}
+ function show(kind){const win=kind!=="dead";
+  ov.innerHTML='<div class="panel ia"><p class="eyebrow">'+(win?"🏆 CLEAR!":"🔥 GOOD RUN")+'</p><h2>'+(win?tx("축하해요! 다음 판도 바로 시작해요","Congrats! Jump right into the next run"):tx("재밌으셨나요?","Enjoying the game?"))+'</h2>'
+   +'<p class="ia-sub">'+tx("홈 화면에 추가하면 <b>한 번 터치로 바로</b> 시작할 수 있어요","Add it to your home screen and start with <b>one tap</b>")+'</p>'
+   +'<ul><li>📶 <b>'+tx("인터넷 없이도","Works offline")+'</b> '+tx("지하철에서도 플레이","play anywhere, even on the subway")+'</li><li>🖥 <b>'+tx("주소창 없는 전체화면","Full screen")+'</b> '+tx("더 크고 몰입감 있게","no browser bars, more immersive")+'</li><li>💾 <b>'+tx("기록은 그대로","Progress carries over")+'</b> '+tx("지금 코인 · 캐릭터 그대로 이어져요","your coins and characters stay")+'</li></ul>'
+   +'<p class="ia-how"></p><div class="ia-btns"><button class="primary-button" type="button" data-ia="yes">📲 '+tx("설치하기","Install")+'</button><button class="ia-no" type="button" data-ia="no">'+tx("괜찮아요","No thanks")+'</button></div></div>';
+  const how=ov.querySelector(".ia-how"),yes=ov.querySelector('[data-ia="yes"]');
+  if(inApp()){how.textContent=tx("지금은 다른 앱 안의 브라우저예요. 이 주소를 크롬(아이폰은 Safari)에서 열면 설치할 수 있어요","This in-app browser can't install. Open this page in Chrome (Safari on iPhone)");yes.style.display="none"}
+  else if(!deferred){how.textContent="👉 "+shortHow();yes.textContent=tx("알겠어요","Got it")}
+  yes.addEventListener("click",async()=>{if(deferred){const d=deferred;deferred=null;try{d.prompt();await d.userChoice}catch(_){}paint()}close()});
+  ov.querySelector('[data-ia="no"]').addEventListener("click",()=>{I.no=true;isave();close()});
+  ov.classList.remove("hidden");setTimeout(()=>{try{yes.focus({preventScroll:true})}catch(_){}},50)}
+ function ask(why){if(standalone()||I.no||(I.n||0)>=2||!/^https?:$/.test(location.protocol)&&!window.__iaTest)return;const win=why==="clear"||why==="rush";
+  if(!win&&(I.dead||!state||state.time<60))return;if(win&&I.win)return;
+  if(win)I.win=true;else I.dead=true;I.n=(I.n||0)+1;isave();
+  let tries=0;const go=()=>{const cut=document.getElementById("introRoot");if(cut&&cut.isConnected&&++tries<240){setTimeout(go,1000);return}show(win?"win":"dead")};setTimeout(go,win?1500:1200)}
+ window.__installAsk=ask})();
 
 /* ================= 클라우드 저장: 구글 로그인 → 자동 업로드 · 다른 기기에서 자동 불러오기 =================
    Firebase(Auth + Firestore)를 씁니다. 문서 위치: saves/{로그인 사용자 uid} = {code, at}
@@ -5175,7 +5199,7 @@ const rank=(()=>{const KEY="ps_rank_v1";let L={};try{L=JSON.parse(localStorage.g
   if(L.chk&&sv.rankTop){const bs=Object.keys(L.chk);L.chk={};for(const b of bs){try{const rows=await sv.rankTop(b,B[kind(b)].dir,50),ix=rows.findIndex(r=>r.id===u.uid);if(ix>=0)rec.rankPos(b,ix+1,rows.length)}catch(_){}}save()}}
  setInterval(()=>{if(cloud.user&&Object.values(L.best).some(r=>!r.sync))flush()},15000);
  // 한 판이 끝날 때 기록 (죽음 · 클리어 · 도전 완료 · 타이틀로 나가기)
- function runEnd(why){const s2=state;try{if(s2&&s2.p&&!s2.histDone&&s2.time>=5&&!(typeof dbg!=="undefined"&&dbg.on)&&window.__histAdd){s2.histDone=true;window.__histAdd(why)}}catch(_){}if(!s2||!s2.p||!s2.p.charId||s2.rankDone||s2.time<5||(typeof dbg!=="undefined"&&dbg.on))return;if(s2.rush&&why!=="rush")return;s2.rankDone=true;const c=s2.p.charId,d=s2.diff||"easy";
+ function runEnd(why){const s2=state;try{if(s2&&s2.p&&!s2.histDone&&s2.time>=5&&!(typeof dbg!=="undefined"&&dbg.on)&&window.__histAdd){s2.histDone=true;window.__histAdd(why);if(why!=="quit"&&window.__installAsk)window.__installAsk(why)}}catch(_){}if(!s2||!s2.p||!s2.p.charId||s2.rankDone||s2.time<5||(typeof dbg!=="undefined"&&dbg.on))return;if(s2.rush&&why!=="rush")return;s2.rankDone=true;const c=s2.p.charId,d=s2.diff||"easy";
   if(s2.rush){const t=Math.round(s2.time);record("rush_all",t,c,d);record("rush_"+c,t,c,d);return}
   if(dailyRun){const sc=dailyScore();record("daily_"+dailyRun.date,sc,c,"easy");return}
   if(s2.kills>0){record("kills_all",s2.kills,c,d);record("kills_"+c,s2.kills,c,d)}
