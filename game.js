@@ -10,11 +10,12 @@ const CLOUD_CONFIG={
  appId:"1:454016966243:web:e531ef450ea40ebe942256"
 };
 const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");ctx.imageSmoothingEnabled=false;
-const W=canvas.width,H=canvas.height,TILE=32,$=id=>document.getElementById(id);
+let W=canvas.width,H=canvas.height;const lowFx={on:false},HUDK={v:1},hudK=()=>document.body.classList.contains("touch")?HUDK.v:1;
+const BW=960,BH=600,TILE=32,$=id=>document.getElementById(id);
 /* 화면(W×H)은 그대로, 맵(월드)만 넓게 */
 /* 스토리 맵 크기 (화면의 몇 배) · 배경 해상도(2 = 절반 해상도로 저장해 메모리 1/4, 화면에는 2배로 확대해 그림) */
 const STORY_SCALE=7,BG_RES=2;
-let WORLD_SCALE=STORY_SCALE,WW=W*WORLD_SCALE,WH=H*WORLD_SCALE;
+let WORLD_SCALE=STORY_SCALE,WW=BW*WORLD_SCALE,WH=BH*WORLD_SCALE;
 const cam={x:0,y:0};
 /* ===== 마법의 탑 난이도 (층이 오를수록) — 숫자만 바꿔서 조절하세요 =====
    fl = 현재 층 - 1 (1층이면 0)
@@ -30,7 +31,7 @@ const cam={x:0,y:0};
    출현 속도     = 탑에서만 spawnBoost배 더 빠르게 (위의 층별 출현 간격과 곱해짐) */
 const TOWER_DIFF={worldScale:1.5,floorBase:8,floorPerFloor:.5,lateFrom:100,latePerFloor:2.5,spawnBoost:2,hpLin:.2,hpQuad:.004,dmg:.06,bulletDmg:.03,speedPerFloor:2.5,speedMax:60,spawnPerFloor:.02,spawnMin:.4,tankBase:.1,tankPerFloor:.01,tankMax:.45,eliteFrom:10,elitePerFloor:.005,eliteMax:.2,bossHp:450,dragonMul:2.5};
 function towerHpMul(){const fl=(state.floor||1)-1,D=TOWER_DIFF;return 1+fl*D.hpLin+fl*fl*D.hpQuad}
-function setWorld(scale){WORLD_SCALE=scale;WW=W*scale;WH=H*scale}
+function setWorld(scale){WORLD_SCALE=scale;WW=BW*scale;WH=BH*scale}
 function setCam(){const p=state&&state.p;if(!p)return;cam.x=Math.round(clamp(p.x-W/2,0,WW-W));cam.y=Math.round(clamp(p.y-H/2,0,WH-H))}
 const ui={start:$("startOverlay"),level:$("levelOverlay"),over:$("gameOverOverlay"),pause:$("pauseBadge"),choices:$("upgradeChoices"),hpText:$("hpText"),hpFill:$("hpFill"),expText:$("expText"),expFill:$("expFill"),levelText:$("levelText"),timeText:$("timeText"),killsText:$("killsText"),finalStats:$("finalStats"),worldExpText:$("worldExpText"),worldExpFill:$("worldExpFill")};
 const ending=(()=>{const d=document.createElement("div");d.id="endingOverlay";d.className="overlay hidden";d.innerHTML='<div class="panel"><p class="eyebrow">THE END</p><h2 data-i18n="endTitle">이그니는 둥지로 돌아왔다</h2><p data-i18n="endText">식음의 그림자가 사라지자, 흩어졌던 불씨들이 둥지로 가는 길을 밝혀 주었습니다. 어미 불꽃이 다시 활활 타오릅니다.</p><p id="endingStats"></p><div class="panel-actions"><button id="endingRetry" class="primary-button" type="button" data-i18n="retry">다시 도전</button><button id="endingTitle" class="ghost-button big" type="button" data-i18n="toTitle">타이틀로</button></div></div>';(canvas.closest(".game-frame")||document.body).appendChild(d);d.querySelector("#endingRetry").addEventListener("click",()=>reset());d.querySelector("#endingTitle").addEventListener("click",()=>showTitle());return d})();
@@ -79,7 +80,7 @@ base.classList.remove("idle");base.style.left=ox+"px";base.style.top=oy+"px";mov
 zone.addEventListener("pointermove",e=>{if(e.pointerId===pid)move(e)});
 for(const t of ["pointerup","pointercancel","lostpointercapture"])zone.addEventListener(t,e=>{if(e.pointerId===pid)release()});
 })();
-const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,joyFixed:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
+const SETTINGS_KEY="ps_settings_v1",settings=Object.assign({fireflies:true,vignette:true,autoPause:true,dmgNums:true,shake:true,calmFlash:false,minimap:true,fps:false,vibrate:true,joyFixed:true,autoLow:true,setTab:"gen",pixelFont:true,mapTheme:"forest",lang:/^ko/i.test(navigator.language||"ko")?"ko":"en"},(()=>{try{return JSON.parse(localStorage.getItem(SETTINGS_KEY))||{}}catch(_){return{}}})());
 const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings))}catch(_){}};
 const MAP_THEMES=["forest","burnt","frozen","canyon","blossom","palace","cloud","pond"];
 const themeOf=()=>dailyRun&&dailyRun.map?dailyRun.map:MAP_THEMES.includes(settings.mapTheme)?settings.mapTheme:"forest";
@@ -718,7 +719,7 @@ function mapMobAI(e,dt,ux,uy,d){const C=MAPMOB[e.mm],p=state.p,sl=e.slowT>0?.45:
  e.x=clamp(e.x,20,WW-20);e.y=clamp(e.y,40,WH-20)}
 const inMap=e=>e.x>=cam.x&&e.x<=cam.x+W&&e.y>=cam.y&&e.y<=cam.y+H; // 화면(맵) 안에 있는 적만 공격 대상
 function nearest(from=state.p,strongest=false){let best=null,score=strongest?-Infinity:Infinity;for(const e of state.enemies){if(e.ghost||!inMap(e))continue;let v=strongest?e.hp:dist2(from,e);if(strongest?v>score:v<score){best=e;score=v}}return best}
-function burst(x,y,color,n){for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),v=rand(20,100);state.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.15,.45),max:.45,color,size:rand(2,4)})}}
+function burst(x,y,color,n){if(lowFx.on){n=Math.ceil(n*.4);if(state.particles.length>220)return}for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),v=rand(20,100);state.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.15,.45),max:.45,color,size:rand(2,4)})}}
 /* ================= 속성: 캐릭터 공격에 붙는 상태이상 =================
    ember 잿불(이그니) 그을림 · blaze 업화(주작) 화상 · water 물(현무) 둔화 · wind 바람(백호) 베임 · thunder 번개(청룡) 감전 · earth 땅(황룡) 석화
    수치 — 숫자만 바꿔서 조절하세요 (dps는 기본 공격 피해 배율 / 초) */
@@ -2643,7 +2644,7 @@ applyBg();
 /* ===== 미니맵 (오른쪽 아래) ===== */
 /* ===== 미니맵: 플레이어 주변만 보여 주는 정사각형 레이더 (오른쪽 위) =====
    MM_SIZE: 크기(px) · MM_RANGE: 미니맵 한 변이 보여 주는 실제 맵 거리 · 범위 밖 보스/포탈/제단은 가장자리에 표시 */
-const MM_SIZE=112,MM_RANGE=2200,MM_X=W-MM_SIZE-12,MM_Y=60,MM_W=MM_SIZE,MM_H=MM_SIZE;let MM_S=MM_SIZE/MM_RANGE;
+const MM_SIZE=112,MM_RANGE=2200;let MM_X=W-MM_SIZE-12;const MM_Y=60,MM_W=MM_SIZE,MM_H=MM_SIZE;let MM_S=MM_SIZE/MM_RANGE;
 const MM_K=MM_SIZE/MM_RANGE;let mmWorld=null,mmKey="";
 function mmBase(){const key=state.mode+WW+"x"+WH+themeOf();if(mmWorld&&mmKey===key)return mmWorld;mmKey=key;
  const c=document.createElement("canvas");c.width=Math.ceil(WW*MM_K);c.height=Math.ceil(WH*MM_K);const g=c.getContext("2d");
@@ -2656,7 +2657,7 @@ function mmIcon(rows,pal,x,y){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){c
 const MM_CHEST=[".ooooooo.","obbbbbbbo","obbbbbbbo","oyyyhyyyo","obbbhbbbo","obbbbbbbo",".ooooooo."],MM_CHEST_PAL={o:"#1a0d08",b:"#b8622e",y:"#ffd54a",h:"#fff4c0"};
 const MM_ALTAR=[".....o.....","....oyo....","...oyhyo...","..oyhyyyo..","...oyyyo...","....oyo....",".....o.....",".ooooooooo.","oSSSSSSSSSo","ossssssssso",".ooooooooo."],MM_ALTAR_PAL={o:"#1a1418",y:"#ffc23a",h:"#fff2c0",S:"#d8ccdc",s:"#8a7e94"},MM_ALTAR_OFF={o:"#1a1418",y:"#5a5464",h:"#8a8098",S:"#6a6274",s:"#4a4452"};
 const MM_SKULL=["..ooooo..",".owwwwwo.","owwwwwwwo","oweeweewo","oweeweewo",".owwowwo.","..owwwo..","..owowo..","...ooo..."];
-function drawMinimap(){const p=state.p;if(!p||!p.r)return;
+function drawMinimap(){const p=state.p;if(!p||!p.r)return;MM_X=W-MM_SIZE-12;
  const half=MM_RANGE/2,ox=p.x-half,oy=p.y-half,toX=x=>MM_X+(x-ox)*MM_K,toY=y=>MM_Y+(y-oy)*MM_K,inR=(x,y)=>Math.abs(x-p.x)<half&&Math.abs(y-p.y)<half;
  const edge=(x,y,m)=>{const dx=x-p.x,dy=y-p.y,s=Math.max(Math.abs(dx),Math.abs(dy))/(half-m/MM_K)||1;return s>1?[MM_X+MM_SIZE/2+dx/s*MM_K,MM_Y+MM_SIZE/2+dy/s*MM_K,true]:[toX(x),toY(y),false]};
  ctx.save();ctx.globalAlpha=.78;ctx.fillStyle="#050b09";ctx.fillRect(MM_X-3,MM_Y-3,MM_SIZE+6,MM_SIZE+6);
@@ -2845,7 +2846,7 @@ function drawChests(){
 const relicBar={open:true,slide:0,last:0,hit:[],tab:null,hover:null,pinned:null,mx:-99,my:-99,cur:false};
 function wrapText(t,maxW){const out=[];let line="";for(const ch of t){const l=line+ch;if(ctx.measureText(l).width>maxW&&line){out.push(line);line=ch}else line=l}if(line)out.push(line);return out}
 const inBox=(x,y,b,pad=0)=>x>=b.x-pad&&x<=b.x+b.w+pad&&y>=b.y-pad&&y<=b.y+b.h+pad;
-function relicPtr(e){const rc=canvas.getBoundingClientRect();if(!rc.width)return false;relicBar.mx=(e.clientX-rc.left)*W/rc.width;relicBar.my=(e.clientY-rc.top)*H/rc.height;return relicBar.mx>=0&&relicBar.mx<=W&&relicBar.my>=0&&relicBar.my<=H}
+function relicPtr(e){const rc=canvas.getBoundingClientRect();if(!rc.width)return false;const hk=hudK();relicBar.mx=(e.clientX-rc.left)*W/rc.width/hk;relicBar.my=(e.clientY-rc.top)*H/rc.height/hk;return relicBar.mx>=0&&relicBar.mx<=W/hk&&relicBar.my>=0&&relicBar.my<=H/hk}
 document.addEventListener("pointermove",e=>{if(!relicPtr(e)){relicBar.mx=relicBar.my=-99}});
 document.addEventListener("pointerdown",e=>{if(!relicPtr(e))return;const rb=relicBar,{mx,my}=rb;
  if(rb.tab&&inBox(mx,my,rb.tab,4)){rb.open=!rb.open;rb.pinned=null;return}
@@ -2927,15 +2928,17 @@ drawEb();
 if(p.invuln<=0||Math.floor(state.time*14)%2===0)drawPlayer(p);
 drawFx();skDrawOver();
 for(const q of state.particles){ctx.globalAlpha=Math.max(0,q.life/q.max);ctx.fillStyle=q.color;ctx.fillRect(q.x,q.y,q.size,q.size)}ctx.globalAlpha=1;
-if(settings.fireflies)drawFlies();drawDark();evDraw();drawDmgNums();ctx.restore();
-if(settings.vignette)ctx.drawImage(vig,0,0);
+if(settings.fireflies&&!lowFx.on)drawFlies();drawDark();evDraw();drawDmgNums();ctx.restore();
+if(settings.vignette&&!lowFx.on)ctx.drawImage(vig,0,0,W,H);
+const _W=W,_H=H,_hk=hudK();if(_hk!==1){ctx.save();ctx.scale(_hk,_hk);W=_W/_hk;H=_H/_hk}try{
 {const r=state.next?Math.min(1,state.xp/state.next):0,w=Math.round(W*r);ctx.fillStyle="#0b1510";ctx.fillRect(0,0,W,12);ctx.fillStyle="#3a3416";ctx.fillRect(0,0,W,10);ctx.fillStyle="#ffd54a";ctx.fillRect(0,0,w,10);ctx.fillStyle="#fff1a8";ctx.fillRect(0,0,w,3);ctx.fillStyle="#6b5a1e";ctx.fillRect(0,10,W,2);ctx.fillStyle="#0b1510";for(let x=W/10;x<W;x+=W/10)ctx.fillRect(Math.round(x),0,2,10);if(state.level){ctx.font="bold 12px monospace";ctx.textAlign="center";ctx.fillStyle="#0b1510";ctx.fillText(`LV ${state.level}`,W/2+1,43);ctx.fillStyle="#ffe58a";ctx.fillText(`LV ${state.level}`,W/2,42);ctx.textAlign="left"}}
 {const mh=state.p.maxHp||100,hp=Math.max(0,state.p.hp??mh),w=Math.round(W*hp/mh),t=`${Math.ceil(hp)} / ${mh}`+(state.p.charId==="zhuque"&&!state.p.revived&&!state.p.noRevive?tx(" · ✦불사"," · ✦Undying"):"")+(state.p.charId==="hyunmu"?tx(" · 결계 "," · Barrier ")+(state.p.bar||0):"");ctx.fillStyle="#3a1218";ctx.fillRect(0,12,W,14);ctx.fillStyle="#e0526a";ctx.fillRect(0,12,w,14);ctx.fillStyle="#ff9aa8";ctx.fillRect(0,12,w,3);ctx.fillStyle="#5e2430";ctx.fillRect(0,26,W,2);ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#2a0a10";ctx.fillText(t,W/2+1,23);ctx.fillStyle="#fff";ctx.fillText(t,W/2,22);ctx.textAlign="left"}
 drawBossUI();if(state.mode==="tower")drawFloorUI();else{ctx.fillStyle="#0b1510aa";ctx.fillRect(12,34,112,30);ctx.fillStyle="#e7f1df";ctx.font="bold 13px monospace";ctx.fillStyle=state.bossNight?"#ff9aa8":"#e7f1df";ctx.fillText(state.rush?`ROUND ${Math.min(RUSH.order.length,(state.rushI||0)+1)}/${RUSH.order.length}`:`NIGHT ${String(state.night).padStart(2,"0")}`,22,50);ctx.fillStyle="#1d2b22";ctx.fillRect(22,55,92,4);ctx.fillStyle=state.bossNight?"#e0526a":"#ffd54a";ctx.fillRect(22,55,Math.round(92*Math.min(1,(state.nightT||0)/nightLen(state.night))),4)}ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillStyle="#b8c9b6";ctx.font="12px monospace";ctx.fillText(`${state.enemies.length} HOSTILES`,W-130,51);
 if(state.diff==="hard"){const bx=state.mode==="tower"?178:130;ctx.fillStyle="#2a060cdd";ctx.fillRect(bx,34,48,16);ctx.strokeStyle="#ff4a5a";ctx.lineWidth=1;ctx.strokeRect(bx+.5,34.5,47,15);ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillStyle="#ff8a94";ctx.fillText("HARD",bx+24,46);ctx.textAlign="left"}
 drawChestUI();if(settings.minimap)drawMinimap();drawFps();evHud();
 if(state.paused&&!state.choosing){ctx.fillStyle="#07100bb0";ctx.fillRect(0,0,W,H);ctx.fillStyle="#f2e8cf";ctx.font="bold 30px monospace";ctx.textAlign="center";ctx.fillText("PAUSED",W/2,H/2);ctx.textAlign="left"}
-if(state.flash>0){ctx.globalAlpha=Math.min(1,state.flash)*(settings.calmFlash?.2:1);ctx.fillStyle=state.flashC||"#fff";ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}if(sk>0)ctx.restore()
+if(state.flash>0){ctx.globalAlpha=Math.min(1,state.flash)*(settings.calmFlash?.2:1);ctx.fillStyle=state.flashC||"#fff";ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
+}finally{if(_hk!==1){W=_W;H=_H;ctx.restore()}}if(sk>0)ctx.restore()
 }
 function hud(){if(!state)return;let p=state.p;ui.hpText.textContent=`${Math.ceil(p.hp)} / ${p.maxHp}`+(p.charId==="zhuque"&&!p.revived&&!p.noRevive?tx(" · ✦불사"," · ✦Undying"):"")+(p.charId==="hyunmu"?tx(" · 결계 "," · Barrier ")+(p.bar||0):"")+(p.charId==="baekho"&&p.hunt>0?tx(" · 사냥 "," · Hunt ")+p.hunt:"")+(p.charId==="cheongryong"&&!p.noPassive?tx(" · 여의주 "," · Pearl ")+(p.pearl||0)+"/"+(p.pearlEvery||CHEONG.pearl.every):"")+(p.charId==="hwangryong"&&!p.noPassive?tx(" · 비늘 "," · Scale ")+(p.gscale>0?"◆":"◇"):"")+(p.charId==="qilin"&&!p.noPassive&&p.holy>0?tx(" · 보호막 "," · Shield ")+Math.ceil(p.holy):"")+(p.charId==="imugi"&&!p.noPassive?(p.imAsc>0?tx(" · 승천 "," · Ascended ")+Math.ceil(p.imAsc)+tx("초","s"):tx(" · 염원 "," · Wish ")+Math.floor(Math.min(1,(p.wish||0)/IMUGI.wish.need[Math.min(2,p.evo||0)])*100)+"%"):"")+(p.charId==="qilin"?tx(" · 천명 "," · Mandate ")+Math.floor(Math.min(1,(p.karma||0)/(p.maxHp*QILIN.karma.cap))*100)+"%":"");ui.hpFill.style.width=`${p.hp/p.maxHp*100}%`;ui.expText.textContent=`${state.xp} / ${state.next}`;ui.expFill.style.width=`${state.xp/state.next*100}%`;ui.worldExpText.textContent=`LV ${state.level} · ${state.xp} / ${state.next}`;ui.worldExpFill.style.width=`${state.xp/state.next*100}%`;ui.levelText.textContent=state.level;ui.timeText.textContent=fmtTime(state.time);ui.killsText.textContent=state.kills;syncSkipBtn()}
 /* ===== 주작 패시브 '불사': 1회 부활 (3초 무적, 최대 체력 50% 감소) ===== */
@@ -4419,7 +4422,7 @@ const flash=t=>{if(state)state.banner={text:t,t:1.6}};
 function dbgBoss(n){if(!live())return;
  state.enemies=state.enemies.filter(e=>!e.boss&&e.type!=="lantern");state.eb=[];state.dark=0;state.win=null;state.winDone=false;
  state.night=n*10;state.nightT=NIGHT_LEN;state.bossNight=true;state.bossSpawned=false;
- state.p.x=WW/2;state.p.y=WH/2+H*.22;state.paused=false;ui.pause.classList.add("hidden");spawnBoss(n);state.bossSpawned=true}
+ state.p.x=WW/2;state.p.y=WH/2+BH*.22;state.paused=false;ui.pause.classList.add("hidden");spawnBoss(n);state.bossSpawned=true}
 function dbgPower(){if(!live())return;const p=state.p;p.arrowDamage+=2;p.arrowPierce++;p.arrowRate=Math.max(.3,p.arrowRate*.85);for(const id in SK){const pool=p.charId==="ignis"?IUP_EXTRA:p.charId==="zhuque"?ZUP_RARITY:p.charId==="hyunmu"?HUP_RARITY:p.charId==="baekho"?BUP_RARITY:p.charId==="cheongryong"?CUP_RARITY:p.charId==="qilin"?QUP_RARITY:p.charId==="imugi"?IUP_RARITY:WUP_RARITY;if(pool[id]&&skL(p,id)<SK[id].max)SK[id].apply()}if(p.charId==="zhuque")p.feathers=Math.min(FEATHER_MAX,(p.feathers||0)+1);if(p.charId==="hyunmu"){p.barMax=(p.barMax||2)+1;p.bar=p.barMax}p.speed*=1.05;p.maxHp+=20;p.hp=p.maxHp;flash("테스트 강화 +1")}
 function dbgKill(){if(!live())return;for(const e of state.enemies)if(e.boss)e.hp=0}
 // 레벨업: +1은 평소처럼 강화 카드 선택, 레벨 지정은 카드 없이 바로 이동 (이그니 진화 확인용)
@@ -4819,9 +4822,10 @@ function paint(){el.setAttribute("aria-label",tx("일시정지","Paused"));const
   +'<button type="button" class="pm-main" data-pm="resume">'+tx("계속하기","Resume")+'<kbd class="kb-only">P</kbd></button>'
   +'<button type="button" data-pm="sound">'+tx("소리 설정","Sound")+'</button>'
   +'<button type="button" data-pm="settings">'+tx("설정","Settings")+'</button>'
+  +(document.body.classList.contains("touch")?'<button type="button" data-pm="restart">'+tx("↻ 새 게임","↻ New game")+'</button>':'')
   +'<button type="button" class="pm-quit" data-pm="quit">'+tx("타이틀로 나가기","Quit to Title")+'<kbd class="kb-only">'+tk+'</kbd></button></div></div></div>';
  el.querySelectorAll("[data-pm]").forEach(b=>{b.addEventListener("click",()=>act(b.dataset.pm));b.addEventListener("mouseenter",()=>b.focus({preventScroll:true}))})}
-function act(k){if(k==="resume")resume();else if(k==="quit")quitUI.open();else openSub(k)}
+function act(k){if(k==="resume")resume();else if(k==="quit")quitUI.open();else if(k==="restart")quitUI.open("restart");else openSub(k)}
 function open(){if(!inRun()||quitUI.open_)return;state.paused=true;ui.pause.classList.add("hidden");paint();el.classList.remove("hidden");const b=el.querySelector('[data-pm="resume"]');if(b)b.focus({preventScroll:true})}
 function hide(){el.classList.add("hidden");if(sub)leaveSub()}
 function resume(){hide();if(state&&!state.dead&&!state.choosing)state.paused=false;ui.pause.classList.add("hidden")}
@@ -5656,7 +5660,7 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
 #fpsChip{position:absolute;z-index:7;padding:2px 7px;font:bold 12px/1.3 monospace;background:rgba(6,14,10,.85);box-shadow:0 0 0 2px #24503b;color:#8fe39a;pointer-events:none;white-space:nowrap}
 #fpsChip.mid{color:#ffd54a}#fpsChip.low{color:#ff8a7a}
 body.on-title #fpsChip{display:none!important}
-body.touch .corner{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:auto;gap:6px;opacity:.85}
+body.touch .corner{top:var(--pt,calc(8px + env(safe-area-inset-top,0px)));left:var(--pl,auto);right:auto;bottom:auto;gap:6px;opacity:.85}
 body.touch .corner>button:not(#pauseTop){display:none!important}
 body.touch #pauseTop{width:44px;height:44px;min-height:0;padding:0;font-size:0;display:grid!important;place-items:center}
 body.touch #pauseTop::after{content:"❚❚";font-size:15px;letter-spacing:-2px;color:#e7f1df}
@@ -5665,7 +5669,7 @@ body.touch .stat{padding:3px 8px}
 body.touch .stat.compact{min-width:0;flex-direction:row;align-items:baseline;gap:6px}
 body.touch .stat .label{font-size:10px;letter-spacing:0}
 body.touch .stat strong{font-size:14px}
-body.touch #fpsChip{top:calc(58px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));left:auto!important;font-size:11px}
+body.touch #fpsChip{top:calc(var(--pt,8px) + 12px);left:calc(var(--pl,8px) + 52px)!important;right:auto;font-size:11px}
 body.touch #achToast{top:6px!important;padding:5px 12px!important;font-size:11px!important;border-width:2px!important;line-height:1.35!important}
 body.touch .pause-badge{top:calc(10px + env(safe-area-inset-top,0px));padding:6px 14px;font-size:13px}
 body.touch #joyFixedRow{display:flex!important}
@@ -5690,4 +5694,34 @@ body.touch.joy-fixed .joy-base.idle{opacity:.5}
   row.addEventListener("click",()=>{settings.joyFixed=!(settings.joyFixed!==false);saveSettings();syncSettings();syncJoy();relang()});g.insertBefore(row,g.firstChild)}
  const relang=()=>{if(row){row.querySelector("strong").textContent=tx("🕹 조이스틱 고정","🕹 Fixed joystick");row.querySelector("small").textContent=settings.joyFixed!==false?tx("왼쪽 아래 제자리에 있어요. 화면 어디를 눌러도 그 방향으로 움직여요","Stays in the bottom-left. Touch anywhere to move that way"):tx("끄면: 손가락을 댄 곳에 생기고 손가락을 따라 움직여요","Off: appears where you touch and follows your finger")}};
  relang();syncSettings();const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()}})();
+
+/* ================= 📱 휴대폰 화면 꽉 채우기 + ⚡ 자동 저사양 모드 =================
+   휴대폰(터치)에서는 게임 화면 비율을 폰 화면에 맞춰요. 세로 VIEW.h 기준, 가로는 VIEW.minW ~ VIEW.maxW 사이.
+   (맵 크기는 그대로라 컴퓨터와 같은 맵이에요. 컴퓨터는 예전처럼 960×600 고정)
+   저사양: 게임 중 FPS가 LOW.fps 아래로 LOW.sec초 이어지면 반딧불 · 화면 가장자리 어둡게 · 파티클을 줄여요. */
+const VIEW={h:540,minW:864,maxW:1440},LOW={fps:30,sec:4};
+(()=>{const touch=()=>document.body.classList.contains("touch");
+ function fit(){let w=BW,h=BH;
+  if(touch()){const vw=innerWidth,vh=innerHeight;if(vw>vh){h=VIEW.h;w=Math.max(VIEW.minW,Math.min(VIEW.maxW,Math.round(h*vw/vh)))}}
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;ctx.imageSmoothingEnabled=false;W=w;H=h;try{if(state&&state.p)setCam()}catch(_){}}
+  if(touch()){const k=Math.min(innerWidth/w,innerHeight/h);HUDK.v=Math.max(1,Math.min(1.45,1/k));canvas.style.width=Math.round(w*k)+"px";canvas.style.height=Math.round(h*k)+"px";canvas.style.aspectRatio="auto"}
+  else{canvas.style.width=canvas.style.height=canvas.style.aspectRatio=""}
+  /* 휴대폰: 일시정지 버튼 · FPS를 왼쪽 위 NIGHT 칸 바로 아래에 (미니맵을 가리지 않게) */
+  if(touch()){const r=canvas.getBoundingClientRect(),f=(canvas.closest(".game-frame")||document.body).getBoundingClientRect(),kc=r.width/w,hk=hudK();
+   document.body.style.setProperty("--pl",Math.round(r.left-f.left+12*hk*kc)+"px");document.body.style.setProperty("--pt",Math.round(r.top-f.top+94*hk*kc)+"px")}}
+ fit();addEventListener("resize",fit);addEventListener("orientationchange",()=>setTimeout(fit,200));
+ new MutationObserver(()=>fit()).observe(document.body,{attributes:true,attributeFilter:["class"]});
+ window.__fitView=fit;
+ /* 자동 저사양 */
+ let low=0,last=performance.now(),n=0;(function tick(now){n++;if(now-last>=1000){const fps=n*1000/(now-last);n=0;last=now;
+   const playing=state&&state.p&&!state.paused&&!state.dead&&!document.body.classList.contains("on-title")&&!document.hidden;
+   if(playing&&settings.autoLow!==false&&!lowFx.on){low=fps<LOW.fps?low+1:0;if(low>=LOW.sec){lowFx.on=true;state.banner={text:tx("⚡ 기기가 버거워해서 효과를 줄였어요","⚡ Effects reduced for smoother play"),t:2.4}}}
+   if(settings.autoLow===false)lowFx.on=false}
+  requestAnimationFrame(tick)})(last);
+ /* 설정 → 화면 탭: 자동 저사양 모드 */
+ const g=document.querySelector('.st-grid[data-st="disp"]');if(g){const b=document.createElement("button");b.type="button";b.className="setting-row toggle";b.setAttribute("role","switch");b.dataset.key="autoLow";b.id="autoLowRow";
+  b.innerHTML='<span class="row-text"><strong></strong><small></small></span><span class="row-right"><span class="switch"><i></i></span><b class="state-text"></b></span>';
+  b.addEventListener("click",()=>{settings.autoLow=settings.autoLow===false;saveSettings();syncSettings()});g.appendChild(b);
+  const relang=()=>{b.querySelector("strong").textContent=tx("⚡ 자동 저사양 모드","⚡ Auto low-spec mode");b.querySelector("small").textContent=tx("게임이 버벅이면 효과를 자동으로 줄여요","Reduce effects automatically when the game stutters")};relang();syncSettings();
+  const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()}}})();
 })();
