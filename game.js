@@ -152,7 +152,7 @@ const upgrades=[
 {id:"leech",name:"흡혈 송곳니",nameEn:"Vampire Fang",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",apply:()=>{state.p.killHeal=(state.p.killHeal||0)+.5}}
 ];
 /* ===== 등급 시스템 (커먼 회색 / 언커먼 초록 / 에픽 보라 / 레전더리 노랑 / 미스틱 빨강) ===== */
-const RARITY={common:{n:"커먼",nEn:"Common",c:"#9aa0a8"},uncommon:{n:"언커먼",nEn:"Uncommon",c:"#4ade80"},epic:{n:"에픽",nEn:"Epic",c:"#b06cff"},legendary:{n:"레전더리",nEn:"Legendary",c:"#ffd54a"},mythic:{n:"미스틱",nEn:"Mythic",c:"#ff4a5a"}};
+const RARITY={limit:{n:"한계 돌파",nEn:"Limit Break",c:"#ff7ad8"},common:{n:"커먼",nEn:"Common",c:"#9aa0a8"},uncommon:{n:"언커먼",nEn:"Uncommon",c:"#4ade80"},epic:{n:"에픽",nEn:"Epic",c:"#b06cff"},legendary:{n:"레전더리",nEn:"Legendary",c:"#ffd54a"},mythic:{n:"미스틱",nEn:"Mythic",c:"#ff4a5a"}};
 // 레벨업 강화: id -> [등급, 등장 확률(%)] (합계 100)
 const UP_RARITY={leech:["uncommon",6],heal:["common",16],speed:["common",15],magnet:["common",14],ar:["common",15],ad:["uncommon",11],bd:["uncommon",9],heart:["uncommon",8],ap:["epic",2.5],blade:["epic",1.5],spore:["legendary",1.5],storm:["mythic",.5]};
 upgrades.forEach(u=>{[u.rar,u.w]=UP_RARITY[u.id]});
@@ -242,6 +242,10 @@ w_desc:{max:2,name:"황룡 강림",nameEn:"Hwangryong Descends",desc:"거대한 
 for(const id in SK)SK[id].apply=()=>{const p=state.p;p["sk_"+id]=skL(p,id)+1};
 const skFilter=(p,list)=>list.filter(u=>!SK[u.id]||skL(p,u.id)<SK[u.id].max);
 Object.assign(ICON_DRAW,{
+lb_pow:g=>{icPoly(g,[[8,0],[10,6],[16,6],[11,10],[13,16],[8,12],[3,16],[5,10],[0,6],[6,6]],IK);icPoly(g,[[8,2],[9.4,6.8],[14,6.8],[10.2,9.8],[11.6,14],[8,11.2],[4.4,14],[5.8,9.8],[2,6.8],[6.6,6.8]],"#ff7ad8");icRect(g,7,6,2,4,"#ffe0f4")},
+lb_rate:g=>{icPoly(g,[[2,8],[8,2],[14,8],[8,14]],IK);icPoly(g,[[3.6,8],[8,3.6],[12.4,8],[8,12.4]],"#ff7ad8");icRect(g,5,7,6,2,"#ffe0f4");icRect(g,7,5,2,6,"#ffe0f4")},
+lb_hp:g=>{icPoly(g,[[8,15],[1,8],[1,4],[4,1],[8,4],[12,1],[15,4],[15,8]],IK);icPoly(g,[[8,13],[2.6,7.6],[2.6,4.6],[4.4,2.8],[8,5.8],[11.6,2.8],[13.4,4.6],[13.4,7.6]],"#ff7ad8");icRect(g,4,5,2,2,"#ffe0f4")},
+lb_spd:g=>{icPoly(g,[[1,5],[11,5],[15,8],[11,11],[1,11],[5,8]],IK);icPoly(g,[[3,6.4],[10.4,6.4],[12.8,8],[10.4,9.6],[3,9.6],[6,8]],"#ff7ad8");icRect(g,6,7,4,2,"#ffe0f4")},
 z_echo:g=>{for(const [o,c1,c2] of [[4,"#7a2a1a","#c8603a"],[0,"#e8442a","#ffd54a"]]){icPoly(g,[[3+o,2],[13+o,8],[3+o,14],[7+o,8]],IK);icPoly(g,[[4.4+o,3.6],[11.6+o,8],[4.4+o,12.4],[7.6+o,8]],c1);icPoly(g,[[5.4+o,5],[9+o,8],[5.4+o,11],[7+o,8]],c2)}},
 z_trail:g=>{for(const [x,y] of [[3,12],[8,8],[13,4]]){icPoly(g,[[x-3,y+3],[x,y-4],[x+3,y+3]],IK);icPoly(g,[[x-2,y+2.4],[x,y-2.4],[x+2,y+2.4]],"#ff6a2a");icRect(g,x-1,y,2,2,"#ffd54a")}},
 z_dive:g=>{icPoly(g,[[0,9],[8,3],[16,6],[10,9],[16,14],[6,12]],IK);icPoly(g,[[1.6,9],[8,4.4],[14,6.4],[8.6,9],[14,12.6],[6,11]],"#e8442a");icPoly(g,[[4,9],[8,6],[11,7],[8,9]],"#ffd54a");icRect(g,7,7,2,2,"#ffffff")},
@@ -589,6 +593,15 @@ function igDraw(){const p=state.p;if(!p)return;const t=state.time;ctx.save();
 
 
 // 가중치 추첨 (중복 없이 n개)
+/* ===== ✦ 한계 돌파: 캐릭터 고유 스킬을 모두 최대 레벨로 올리거나 레벨 LIMIT.lv 에 닿으면 레벨업에 한계 돌파 카드가 섞여요 (계속 반복해서 고를 수 있어요) =====
+   pow 모든 피해 · rate 공격 간격 · hp 최대 체력(+그만큼 회복) · spd 이동 속도 — 숫자만 바꿔서 조절하세요 · w: 카드 하나당 등장 가중치 */
+const LIMIT={lv:50,pow:.07,rate:.04,hp:.1,spd:.03,w:22};
+const LB_UPS=[
+ {id:"lb_pow",rar:"limit",w:LIMIT.w,name:"한계 돌파 · 불꽃의 극의",nameEn:"Limit Break · Flame Mastery",desc:"모든 피해 +"+Math.round(LIMIT.pow*100)+"%",descEn:"All damage +"+Math.round(LIMIT.pow*100)+"%",apply:()=>{const p=state.p;p.dmgMul=(p.dmgMul||1)*(1+LIMIT.pow);p.lbN=(p.lbN||0)+1},info:{stats:p=>[[tx("모든 피해","All damage"),"×"+(p.dmgMul||1).toFixed(2),"×"+((p.dmgMul||1)*(1+LIMIT.pow)).toFixed(2)]],tip:"스킬을 모두 최대로 올린 뒤에도 계속 강해질 수 있어요.",tipEn:"Keep growing even after every skill is maxed."}},
+ {id:"lb_rate",rar:"limit",w:LIMIT.w,name:"한계 돌파 · 끝없는 숨",nameEn:"Limit Break · Endless Breath",desc:"공격 속도 +"+Math.round(LIMIT.rate*100)+"%",descEn:"Attack speed +"+Math.round(LIMIT.rate*100)+"%",apply:()=>{const p=state.p;p.arrowRate=Math.max(.12,p.arrowRate*(1-LIMIT.rate));p.lbN=(p.lbN||0)+1},info:{stats:p=>[[tx("공격 속도","Attack speed"),apsTxt(1/fireInt(p)),apsTxt(1/(Math.max(.12,p.arrowRate*(1-LIMIT.rate))*fireInt(p)/p.arrowRate))]],tip:"깊은 숨의 한계(0.2초)를 넘어 더 빨라질 수 있어요.",tipEn:"Goes beyond the usual attack speed cap."}},
+ {id:"lb_hp",rar:"limit",w:LIMIT.w,name:"한계 돌파 · 꺼지지 않는 심장",nameEn:"Limit Break · Undying Heart",desc:"최대 체력 +"+Math.round(LIMIT.hp*100)+"% (늘어난 만큼 회복)",descEn:"Max HP +"+Math.round(LIMIT.hp*100)+"% (heals the gain)",apply:()=>{const p=state.p,g=Math.round(p.maxHp*LIMIT.hp);p.maxHp+=g;p.hp=Math.min(p.maxHp,p.hp+g);p.lbN=(p.lbN||0)+1},info:{stats:p=>[[tx("최대 체력","Max HP"),Math.round(p.maxHp),Math.round(p.maxHp*(1+LIMIT.hp))]],tip:"",tipEn:""}},
+ {id:"lb_spd",rar:"limit",w:LIMIT.w*.7,name:"한계 돌파 · 바람의 발",nameEn:"Limit Break · Feet of Wind",desc:"이동 속도 +"+Math.round(LIMIT.spd*100)+"%",descEn:"Move speed +"+Math.round(LIMIT.spd*100)+"%",apply:()=>{const p=state.p;p.speed*=1+LIMIT.spd;p.lbN=(p.lbN||0)+1},info:{stats:p=>[[tx("이동 속도","Speed"),Math.round(spdOf(p)),Math.round(spdOf(p)*(1+LIMIT.spd))]],tip:"",tipEn:""}}];
+function lbPool(p,raw){const f=skFilter(p,raw),sk=raw.filter(u=>SK[u.id]);if(!((sk.length&&sk.every(u=>skL(p,u.id)>=SK[u.id].max))||state.level>=LIMIT.lv))return f;if(!p.lbOn){p.lbOn=true;state.banner={text:tx("✦ 한계 돌파! 이제 더 강해지는 카드가 나와요","✦ Limit Break! New power cards unlocked"),t:2.6}}return f.concat(LB_UPS)}
 function pickWeighted(list,n){const pool=[...list],out=[];while(out.length<n&&pool.length){let t=pool.reduce((a,u)=>a+u.w,0),r=Math.random()*t,i=0;for(;i<pool.length-1;i++){r-=pool[i].w;if(r<0)break}out.push(pool.splice(i,1)[0])}return out}
 const NIGHT_LEN=30,BOSS_EVERY=10; // 한 NIGHT 길이(초), 보스 등장 주기(NIGHT)
 /* 초반 템포: NIGHT 1~nights는 len초로 짧게 · 레벨 lvFull까지는 경험치 xp배, lvEnd까지 서서히 1배로 */
@@ -914,7 +927,7 @@ body.touch #levelOverlay .lv-key{display:none}body.touch #levelOverlay .upgrade-
 `;document.head.appendChild(st)})();
 document.addEventListener("keydown",e=>{if(typeof state==="undefined"||!state||!state.choosing||ui.level.classList.contains("hidden"))return;const n=["1","2","3"].indexOf(e.key);if(n>=0&&ui.choices.children[n])ui.choices.children[n].click()});
 function levelUp(){state.choosing=true;state.paused=true;ui.choices.innerHTML="";const p=state.p,ey=ui.level.querySelector(".eyebrow"),h2l=ui.level.querySelector("h2");if(ey)ey.textContent="LEVEL UP! · LV "+state.level;if(h2l)h2l.textContent=tx("강화를 선택하세요","Choose an upgrade");
-pickWeighted(skFilter(p,p.charId==="zhuque"?zhuPool(p):p.charId==="hyunmu"?HPOOL:p.charId==="baekho"?BPOOL:p.charId==="cheongryong"?CPOOL:p.charId==="hwangryong"?WPOOL:p.charId==="qilin"?QPOOL:p.charId==="imugi"?IMPOOL:IPOOL),3).forEach((u,i)=>{let b=document.createElement("button");b.className="upgrade-card";const R=RARITY[u.rar],inf0=u.info||{stats:()=>[],tip:""},zv=p.charId==="zhuque"?ZUP[u.id]:p.charId==="hyunmu"?HUP[u.id]:p.charId==="baekho"?BUP[u.id]:p.charId==="cheongryong"?CUP[u.id]:p.charId==="hwangryong"?WUP[u.id]:p.charId==="qilin"?QUP[u.id]:p.charId==="imugi"?IUP[u.id]:SK[u.id]||null,inf=zv?{stats:zv.stats,tip:tf(zv,"tip")}:{stats:inf0.stats,tip:tf(inf0,"tip")};b.style.borderColor=R.c;b.style.boxShadow=`0 0 0 1px ${R.c},0 0 18px ${R.c}66`;b.style.setProperty("--rc",R.c);
+pickWeighted(lbPool(p,p.charId==="zhuque"?zhuPool(p):p.charId==="hyunmu"?HPOOL:p.charId==="baekho"?BPOOL:p.charId==="cheongryong"?CPOOL:p.charId==="hwangryong"?WPOOL:p.charId==="qilin"?QPOOL:p.charId==="imugi"?IMPOOL:IPOOL),3).forEach((u,i)=>{let b=document.createElement("button");b.className="upgrade-card";const R=RARITY[u.rar],inf0=u.info||{stats:()=>[],tip:""},zv=p.charId==="zhuque"?ZUP[u.id]:p.charId==="hyunmu"?HUP[u.id]:p.charId==="baekho"?BUP[u.id]:p.charId==="cheongryong"?CUP[u.id]:p.charId==="hwangryong"?WUP[u.id]:p.charId==="qilin"?QUP[u.id]:p.charId==="imugi"?IUP[u.id]:SK[u.id]||null,inf=zv?{stats:zv.stats,tip:tf(zv,"tip")}:{stats:inf0.stats,tip:tf(inf0,"tip")};b.style.borderColor=R.c;b.style.boxShadow=`0 0 0 1px ${R.c},0 0 18px ${R.c}66`;b.style.setProperty("--rc",R.c);
 const stats=inf.stats(p).map(([l,a,c])=>`<span class="lv-stat"><i>${l}</i><b>${a}</b><u>→</u><b class="up">${c}</b></span>`).join("");
 b.innerHTML=`<span class="lv-key">${i+1}</span><img class="symbol" src="${iconURL(zv?zv.icon:u.id)}" alt="" width="64" height="64"><span class="lv-body"><strong>${tf(zv||u,"name")}</strong><small class="lv-desc">${tf(zv||u,"desc")}</small><span class="lv-stats">${stats}</span><small class="lv-tip">💡 ${inf.tip}</small></span><em class="lv-rar" style="color:${R.c}">${tf(R,"n")} · ${u.w}%</em>`;
 b.onclick=()=>{u.apply();rateNow();if(state.rs){const r=state.rs.ups[u.id]||(state.rs.ups[u.id]={n:0,name:tf(zv||u,"name"),icon:iconURL(zv?zv.icon:u.id),rar:u.rar});r.n++}weaponEvo.check();state.choosing=false;state.paused=false;ui.level.classList.add("hidden");hud()};b.dataset.uid=u.id;ui.choices.appendChild(b)});ui.level.classList.remove("hidden")}
@@ -3727,6 +3740,7 @@ const inPlay=()=>!!(state&&state.p&&state.p.charId!==undefined&&!document.body.c
 const bossLock=()=>!!(state&&(state.mode==="tower"||state.bossNight||state.enemies.some(e=>e.boss)));
 let lastSkip=0;
 /* 스킵한 NIGHT의 남은 시간 동안 원래 나왔을 적의 수 (출현 간격 공식을 그대로 따라 계산) */
+const GAME_VER="V0.50";
 const SKIP_ON_EARLY=false,HYPER={speed:1.5,coin:1};
 {const st=document.createElement("style");st.textContent="#skipTop,#skipKeyButton,[data-i18n=\"hSkip\"],[data-i18n=\"hSkipT\"]{display:none!important}";if(!SKIP_ON_EARLY)document.head.appendChild(st)} // 하이퍼 모드: 게임 속도 배율 · 클리어 보상 코인 추가
 const SKIP_ON=false,SKIP_FLUSH=6; // SKIP_ON: 웨이브 스킵 사용 여부 (스킵 없이 NIGHT를 꼬박 버티는 게 기본)
@@ -4429,7 +4443,7 @@ const I18N_EN={
 aGame:`Game screen`,aCanvas:`ASHENWYRD game`,aHud:`Game status`,aTitle:`Title screen`,aMenu:`Main menu`,aSettings:`Settings`,aHowto:`How to Play`,aSkipKey:`Change wave skip key`,logo:`ASHENWYRD — The Last Ember`,mapTitle:`Change title background (M)`,
 shards:`Ember shards`,time:`Time`,kills:`Kills`,pauseTop:`⏸ Pause`,titleTop:`⌂ Title`,skipTop:`⏭ Skip<span class="kb-only"> (<span class="skip-key-label">N</span>)</span>`,restartTop:`New game ↻`,
 mapCap:`Scene`,tagline:`A baby dragon and the guardian beasts protect the last ember.<br>Gather the scattered ember shards and rekindle a fading world.`,
-play:`Play`,settings:`Settings`,howto:`How to Play`,titleHint:`<kbd>↑</kbd><kbd>↓</kbd> Select · <kbd>Enter</kbd> Confirm · <kbd>F</kbd> Fullscreen`,version:`V0.37 · Guardians and Spirit Beasts`,
+play:`Play`,settings:`Settings`,howto:`How to Play`,titleHint:`<kbd>↑</kbd><kbd>↓</kbd> Select · <kbd>Enter</kbd> Confirm · <kbd>F</kbd> Fullscreen`,version:`V0.50 · Special Nights`,
 langHint:`Change the language used in the game`,
 rowFs:`<strong>Fullscreen</strong><small>You can also toggle it with the F key</small>`,
 rowFont:`<strong>Pixel font</strong><small>ON: dotted pixel letters · OFF: smooth regular font, easier to read (logo stays pixel)</small>`,
@@ -5189,7 +5203,7 @@ const rank=(()=>{const KEY="ps_rank_v1";let L={};try{L=JSON.parse(localStorage.g
  const name=()=>{if(!L.name){L.name=tx("불씨","Ember")+Math.floor(1000+Math.random()*9000);save()}return L.name};
  // 보드 정보: dir 정렬 방향 · fmt 표시
  const nightFmt=v=>"NIGHT "+Math.floor(v/1e5)+'<small> · '+(v%1e5).toLocaleString()+tx("킬"," kills")+"</small>";
- const B={story:{dir:"desc",n:"스토리",nEn:"Story",fmt:nightFmt},rush:{dir:"asc",n:"보스 러시",nEn:"Boss Rush",fmt:v=>fmtTime(v)},endless:{dir:"desc",n:"무한",nEn:"Endless",fmt:nightFmt},tower:{dir:"desc",n:"마법의 탑",nEn:"Magic Tower",fmt:v=>v+"F"},clear:{dir:"asc",n:"최단 클리어",nEn:"Fastest Clear",fmt:v=>fmtTime(v)},kills:{dir:"desc",n:"최다 처치",nEn:"Most Kills",fmt:v=>(+v).toLocaleString()},daily:{dir:"desc",n:"오늘의 도전",nEn:"Daily",fmt:v=>(+v).toLocaleString()+tx("점"," pts")}};
+ const B={story:{dir:"desc",n:"스토리",nEn:"Story",fmt:nightFmt},rush:{dir:"asc",n:"보스 러시",nEn:"Boss Rush",fmt:v=>fmtTime(v)},endless:{dir:"desc",n:"무한",nEn:"Endless",fmt:nightFmt},tower:{dir:"desc",n:"마법의 탑",nEn:"Magic Tower",fmt:v=>v+"F"},clear2:{dir:"asc",n:"최단 클리어 S2",nEn:"Fastest Clear S2",fmt:v=>fmtTime(v)},kills:{dir:"desc",n:"최다 처치",nEn:"Most Kills",fmt:v=>(+v).toLocaleString()},daily:{dir:"desc",n:"오늘의 도전",nEn:"Daily",fmt:v=>(+v).toLocaleString()+tx("점"," pts")}};
  const kind=b=>b.split("_")[0],better=(b,a,o)=>o==null||(B[kind(b)].dir==="asc"?a<o:a>o);
  function record(b,sc,c,d){const o=L.best[b];if(o&&!better(b,sc,o.s))return false;L.best[b]={s:sc,c,d,at:Date.now(),sync:0};save();flush();return true}
  let flushing=false;
@@ -5205,7 +5219,7 @@ const rank=(()=>{const KEY="ps_rank_v1";let L={};try{L=JSON.parse(localStorage.g
   if(s2.kills>0){record("kills_all",s2.kills,c,d);record("kills_"+c,s2.kills,c,d)}
   if(s2.mode==="tower"&&s2.floor>1){record("tower_all",s2.floor,c,d);record("tower_"+c,s2.floor,c,d)}
   if(s2.mode!=="tower"){const sc=Math.min(9999,s2.night||1)*1e5+Math.min(99999,s2.kills),bd=s2.endless?"endless":"story";record(bd+"_all",sc,c,d);record(bd+"_"+c,sc,c,d)}
-  if(why==="clear"&&s2.mode!=="tower"){const t=Math.round(s2.time);record("clear_all",t,c,d);record("clear_"+c,t,c,d)}}
+  /* 최단 클리어는 시즌 2 보드(clear2): 웨이브 스킵이 있던 시절 기록과 섞이지 않게 새로 시작 · 하이퍼 모드도 게임 속 시간이라 공정해요 */if(why==="clear"&&s2.mode!=="tower"){const t=Math.round(s2.time);record("clear2_all",t,c,d);record("clear2_"+c,t,c,d)}}
  const _end=end;end=function(){const r=_end.apply(this,arguments);try{runEnd("dead");if(dailyRun){const b=L.best["daily_"+dailyRun.date];ui.finalStats.textContent+=" · 📅 "+tx("점수 ","Score ")+dailyScore().toLocaleString()+(b?" ("+tx("오늘 최고 ","Today's best ")+b.s.toLocaleString()+")":"")}}catch(_){}return r};
  const _se=showEnding;showEnding=function(){try{runEnd("clear")}catch(_){}return _se.apply(this,arguments)};
  const _st=showTitle;showTitle=function(){try{if(state&&state.p&&!state.dead)runEnd("quit")}catch(_){}const was=!!dailyRun;dailyRun=null;endlessRun=false;rushRun=false;if(was){try{applyBg()}catch(_){}}dOv.classList.add("hidden");return _st.apply(this,arguments)};
@@ -5237,7 +5251,7 @@ const rank=(()=>{const KEY="ps_rank_v1";let L={};try{L=JSON.parse(localStorage.g
  let rTab="story",rChar="all",editing=false,reqId=0;
  function boardId(){return rTab==="daily"?"daily_"+kstDate():rTab+"_"+rChar}
  function paintRank(){const u=cloud.user,bid=boardId(),mine=L.best[bid];rp.setAttribute("aria-label",tx("랭킹","Ranking"));
-  rp.innerHTML='<div class="panel modal-panel"><p class="eyebrow">RANKING</p><h2>'+tx("랭킹","Ranking")+'</h2><div class="rk-tabs">'+["story","endless","clear","tower","kills","rush","daily"].map(k=>'<button type="button" data-rt="'+k+'" class="'+(k===rTab?"on":"")+'">'+tf(B[k],"n")+'</button>').join("")+'</div>'
+  rp.innerHTML='<div class="panel modal-panel"><p class="eyebrow">RANKING</p><h2>'+tx("랭킹","Ranking")+'</h2><div class="rk-tabs">'+["story","endless","clear2","tower","kills","rush","daily"].map(k=>'<button type="button" data-rt="'+k+'" class="'+(k===rTab?"on":"")+'">'+tf(B[k],"n")+'</button>').join("")+'</div>'
    +(rTab==="daily"?'':'<div class="rk-chars">'+["all",...END_ORDER].map(id=>'<button type="button" data-rc="'+id+'" class="'+(id===rChar?"on":"")+'">'+(id==="all"?tx("전체","All"):esc(cName(id)))+'</button>').join("")+'</div>')
    +'<div class="rk-me">'+(u?(editing?'<span>'+tx("닉네임 ","Nickname ")+'<input maxlength="12" value="'+esc(name())+'" data-rk-in></span><button type="button" data-rk="save">'+tx("저장","Save")+'</button>':'<span>'+tx("닉네임 ","Nickname ")+'<b>'+esc(name())+'</b> · '+tx("내 기록 ","My best ")+(mine?B[kind(bid)].fmt(mine.s):"—")+'</span><button type="button" data-rk="edit">'+tx("닉네임 변경","Rename")+'</button>')
     :'<span class="rk-note">'+tx("☁ 구글 로그인하면 내 기록이 랭킹에 올라가요","☁ Sign in with Google to post your records")+(mine?' · '+tx("내 기록 ","My best ")+B[kind(bid)].fmt(mine.s):'')+'</span><button type="button" data-rk="login">'+tx("로그인","Sign in")+'</button>')+'</div>'
@@ -5274,7 +5288,7 @@ const rank=(()=>{const KEY="ps_rank_v1";let L={};try{L=JSON.parse(localStorage.g
  function relang(){dBtn.textContent="📅 "+tx("오늘의 도전","Daily Challenge");rBtn2.textContent="🏆 "+tx("랭킹","Ranking");const rb=$("rankButton");if(rb)rb.textContent="🏆 "+tx("랭킹","Ranking");if(!rp.classList.contains("hidden"))paintRank();if(!dp.classList.contains("hidden"))paintDaily()}
  relang();window.__rankRelang=relang;
  // 로그인하면 쌓아 둔 기록을 올려요
- setTimeout(()=>{try{if(!L.seeded){const b=rec.best();if(b){if(b.floor>1)record("tower_all",b.floor,"",b.floorHard>=b.floor?"hard":"easy");if(b.kills>0)record("kills_all",b.kills,"","easy");if(b.clear>0)record("clear_all",b.clear,"","easy");if(b.night>0)record("story_all",Math.min(99,b.night)*1e5+Math.min(99999,b.kills||0),"","easy")}L.seeded=1;save()}}catch(_){}flush()},4000);
+ setTimeout(()=>{try{if(!L.seeded){const b=rec.best();if(b){if(b.floor>1)record("tower_all",b.floor,"",b.floorHard>=b.floor?"hard":"easy");if(b.kills>0)record("kills_all",b.kills,"","easy");if(b.night>0)record("story_all",Math.min(99,b.night)*1e5+Math.min(99999,b.kills||0),"","easy")}L.seeded=1;save()}}catch(_){}flush()},4000);
  return{record,flush,runEnd,openRank,get L(){return L},dailyFinish,B,dOv}})();
 
 
@@ -5545,7 +5559,7 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
  const devInfo=()=>{const ua=navigator.userAgent,dev=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)?"iPhone/iPad":/android/i.test(ua)?"Android":/windows/i.test(ua)?"Windows PC":/mac/i.test(ua)?"Mac":"PC";
   const br=/KAKAOTALK/i.test(ua)?"KakaoTalk":/Edg\//.test(ua)?"Edge":/SamsungBrowser/.test(ua)?"Samsung Internet":/CriOS|Chrome\//.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":/Firefox/.test(ua)?"Firefox":"?";
   let ch="?";try{ch=chars.sel()}catch(_){}
-  return ["── "+tx("자동 정보 (지우지 말아 주세요)","Auto info (please keep)")+" ──",tx("버전","Version")+": V0.37 · "+new Date().toISOString().slice(0,10),tx("기기","Device")+": "+dev+" · "+br+(matchMedia("(display-mode: standalone)").matches?" · App":""),tx("화면","Screen")+": "+innerWidth+"×"+innerHeight+" @"+(devicePixelRatio||1),tx("언어","Lang")+": "+(isEN()?"EN":"KO")+" · "+tx("캐릭터","Char")+": "+ch].join("\n")};
+  return ["── "+tx("자동 정보 (지우지 말아 주세요)","Auto info (please keep)")+" ──",tx("버전","Version")+": "+GAME_VER+" · "+new Date().toISOString().slice(0,10),tx("기기","Device")+": "+dev+" · "+br+(matchMedia("(display-mode: standalone)").matches?" · App":""),tx("화면","Screen")+": "+innerWidth+"×"+innerHeight+" @"+(devicePixelRatio||1),tx("언어","Lang")+": "+(isEN()?"EN":"KO")+" · "+tx("캐릭터","Char")+": "+ch].join("\n")};
  const mailSub=()=>tx("[애션워드] 문의 · 피드백","[ASHENWYRD] Feedback"),mailBody=()=>tx("어떤 점을 알려 주고 싶으신가요? (버그라면 언제 · 어떻게 생겼는지 적어 주면 큰 도움이 돼요)","What would you like to tell us? (For bugs, please describe when and how it happened)")+"\n\n\n\n"+devInfo();
  const help=fb.querySelector(".st-mail-help");
  // 메일 앱 열기: PC에 기본 메일 앱이 없으면 아무 일도 안 일어나서, 1.5초 뒤에도 화면이 그대로면 Gmail 웹 쓰기를 안내해요
@@ -5572,4 +5586,62 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
  relang();show(settings.setTab);
  const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()};
  if(typeof MutationObserver==="function")new MutationObserver(()=>{if(!sp.classList.contains("hidden"))relang()}).observe(sp,{attributes:true,attributeFilter:["class"]})})();
+
+/* ================= 📤 결과 공유: 결과 화면 · 엔딩 화면의 [결과 공유] → 카드 이미지 + 문구 ================= */
+(()=>{const GAME_URL=(/^https?:$/.test(location.protocol)?location.origin+location.pathname.replace(/index\.html$/,""):"https://whochu7004.github.io/pixel-survival/");
+ const css=document.createElement("style");css.textContent="#shareModal{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(2,6,4,.72);padding:14px}#shareModal.hidden{display:none}#shareModal .sh{width:min(640px,96vw);max-height:94vh;overflow:auto;text-align:center;padding:14px}#shareModal img{width:100%;height:auto;image-rendering:auto;border:2px solid #5a3a2a;margin:8px 0}#shareModal .sh-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#shareModal .sh-txt{color:#d8c6a0;font-size:.88em;margin:4px 0 8px;word-break:break-all}.share-run{margin-top:2px}";document.head.appendChild(css);
+ const md=document.createElement("div");md.id="shareModal";md.className="hidden";md.setAttribute("role","dialog");document.body.appendChild(md);
+ const close=()=>md.classList.add("hidden");md.addEventListener("click",e=>{if(e.target===md)close()});window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!md.classList.contains("hidden")){close();e.stopImmediatePropagation()}},true);
+ function info(){const s2=state,p=s2.p,c=chars.get(p.charId)||{},win=!!(s2.win||s2.rushDone),mode=s2.rush?"rush":dailyRun?"daily":s2.endless?"endless":s2.mode==="tower"?"tower":"story";
+  const MN={story:tx("스토리","Story"),endless:tx("무한 모드","Endless"),tower:tx("마법의 탑","Magic Tower"),rush:tx("보스 러시","Boss Rush"),daily:tx("오늘의 도전","Daily")}[mode];
+  const reach=mode==="tower"?s2.floor+tx("층","F"):mode==="rush"?(s2.rushDone?tx("완주","Complete"):tx("라운드 ","Round ")+((s2.rushI||0)+1)):"NIGHT "+(s2.night||1);
+  const ups=s2.rs&&s2.rs.ups?Object.values(s2.rs.ups).sort((a,b)=>b.n-a.n).slice(0,4):[];
+  return{c,name:tf(c,"name")||p.charId,mode,MN,diff:mode==="rush"||mode==="daily"?"":s2.diff==="hard"?tx("하드","Hard"):tx("이지","Easy"),reach,win,t:fmtTime(s2.time),k:s2.kills|0,lv:s2.level|0,ups,hyper:!!s2.hyper}}
+ const loadImg=src=>new Promise(r=>{if(!src)return r(null);const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=src});
+ async function card(I){const W2=1200,H2=630,c=document.createElement("canvas");c.width=W2;c.height=H2;const g=c.getContext("2d");g.imageSmoothingEnabled=false;
+  const gr=g.createLinearGradient(0,0,W2,H2);gr.addColorStop(0,"#140a06");gr.addColorStop(.6,"#0b1510");gr.addColorStop(1,"#05080a");g.fillStyle=gr;g.fillRect(0,0,W2,H2);
+  for(let i=0;i<140;i++){const x=(i*397)%W2,y=(i*233+i*i)%H2;g.globalAlpha=.15+((i*7)%10)/30;g.fillStyle=i%3?"#ffb04a":"#ff6a2a";g.fillRect(x,y,i%4?2:4,i%4?2:4)}g.globalAlpha=1;
+  g.strokeStyle="#ffb04a";g.lineWidth=6;g.strokeRect(14,14,W2-28,H2-28);g.strokeStyle="#5a3a2a";g.lineWidth=2;g.strokeRect(26,26,W2-52,H2-52);
+  // 캐릭터
+  const rg=g.createRadialGradient(270,330,10,270,330,230);rg.addColorStop(0,I.win?"rgba(255,213,74,.45)":"rgba(255,120,60,.35)");rg.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=rg;g.fillRect(40,100,460,460);
+  const im=await loadImg(I.c.img&&I.c.img());if(im){const sc=Math.min(360/im.width,300/im.height);g.drawImage(im,Math.round(270-im.width*sc/2),Math.round(330-im.height*sc/2),Math.round(im.width*sc),Math.round(im.height*sc))}
+  g.textAlign="center";g.fillStyle="#ffd9a0";g.font="bold 34px Galmuri11, DotGothic16, monospace";g.fillText(I.name,270,540);
+  // 제목
+  g.textAlign="left";g.fillStyle="#ffb04a";g.font="bold 54px Galmuri11, DotGothic16, monospace";g.fillText(tx("애션워드","ASHENWYRD"),520,108);
+  g.fillStyle="#d8c6a0";g.font="26px Galmuri11, DotGothic16, monospace";g.fillText(tx("최후의 불씨","THE LAST EMBER"),524,146);
+  // 결과
+  g.fillStyle=I.win?"#ffd54a":"#ff9a7a";g.font="bold 62px Galmuri11, DotGothic16, monospace";g.fillText((I.win?"🏆 ":"")+(I.win&&I.mode==="story"?tx("클리어!","CLEAR!"):I.reach),520,240);
+  g.fillStyle="#f2e8cf";g.font="28px Galmuri11, DotGothic16, monospace";g.fillText(I.MN+(I.diff?" · "+I.diff:"")+(I.hyper?" · ⚡HYPER":""),524,288);
+  const box=(x,label,val)=>{g.fillStyle="rgba(255,176,74,.1)";g.fillRect(x,318,196,92);g.strokeStyle="#5a3a2a";g.strokeRect(x,318,196,92);g.fillStyle="#b8a888";g.font="20px Galmuri11, DotGothic16, monospace";g.fillText(label,x+14,348);g.fillStyle="#ffd54a";g.font="bold 34px Galmuri11, DotGothic16, monospace";g.fillText(val,x+14,392)};
+  box(520,tx("시간","Time"),I.t);box(728,tx("처치","Kills"),I.k.toLocaleString());box(936,"LEVEL",String(I.lv));
+  if(I.ups.length){g.fillStyle="#b8a888";g.font="20px Galmuri11, DotGothic16, monospace";g.fillText(tx("많이 고른 강화","Top upgrades"),524,450);let x=520;
+   for(const u of I.ups){const t=u.name+(u.n>1?" ×"+u.n:"");g.font="20px Galmuri11, DotGothic16, monospace";const w=g.measureText(t).width+24;if(x+w>1170)break;g.fillStyle="rgba(255,255,255,.05)";g.fillRect(x,462,w,36);g.strokeStyle="#5a4030";g.strokeRect(x,462,w,36);g.fillStyle="#e8dcc0";g.fillText(t,x+12,487);x+=w+8}}
+  {const t="▶ "+tx("나도 해 보기","Play now")+" · "+GAME_URL.replace(/^https?:\/\//,"").replace(/\/$/,"");let fs=24;g.font="bold "+fs+"px Galmuri11, DotGothic16, monospace";while(fs>12&&g.measureText(t).width>640){fs--;g.font="bold "+fs+"px Galmuri11, DotGothic16, monospace"}g.fillStyle="#ffb04a";g.fillText(t,524,566)}
+  return c}
+ const shareText=I=>(I.win?tx("🏆 애션워드 "+(I.mode==="rush"?"보스 러시를 "+I.t+" 만에 완주":I.MN+" 클리어")+"! ("+I.name+" · 처치 "+I.k.toLocaleString()+")","🏆 "+(I.mode==="rush"?"Finished the ASHENWYRD Boss Rush in "+I.t:"Cleared ASHENWYRD "+I.MN)+"! ("+I.name+" · "+I.k.toLocaleString()+" kills)"):tx("🔥 애션워드에서 "+I.reach+"까지 버텼어요! ("+I.name+" · 처치 "+I.k.toLocaleString()+")","🔥 I reached "+I.reach+" in ASHENWYRD! ("+I.name+" · "+I.k.toLocaleString()+" kills)"))+"\n"+tx("나도 해 보기 👉 ","Try it 👉 ")+GAME_URL;
+ async function open(){const I=info(),cv=await card(I),url=cv.toDataURL("image/png"),txt=shareText(I);
+  let file=null;try{const bl=await new Promise(r=>cv.toBlob(r,"image/png"));file=new File([bl],"ashenwyrd.png",{type:"image/png"})}catch(_){}
+  const canFile=!!(file&&navigator.canShare&&navigator.canShare({files:[file]})),canShare=!!navigator.share;
+  md.innerHTML='<div class="panel sh"><p class="eyebrow">SHARE</p><h2>'+tx("결과 공유","Share your run")+'</h2><img alt="" src="'+url+'"><p class="sh-txt"></p><div class="sh-btns">'+(canShare?'<button class="primary-button" type="button" data-s="share">📤 '+tx("공유하기","Share")+'</button>':'')+'<a class="ghost-button big" data-s="save" download="ashenwyrd.png" href="'+url+'">💾 '+tx("이미지 저장","Save image")+'</a><button class="ghost-button big" type="button" data-s="copy">🔗 '+tx("문구 복사","Copy text")+'</button><button class="ghost-button big" type="button" data-s="close">'+tx("닫기","Close")+'</button></div></div>';
+  md.querySelector(".sh-txt").textContent=txt;md.classList.remove("hidden");
+  const sb=md.querySelector('[data-s="share"]');if(sb)sb.addEventListener("click",async()=>{try{if(canFile)await navigator.share({files:[file],text:txt,title:tx("애션워드","ASHENWYRD")});else await navigator.share({text:txt,url:GAME_URL,title:tx("애션워드","ASHENWYRD")})}catch(_){}});
+  md.querySelector('[data-s="copy"]').addEventListener("click",async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(txt);b.textContent="✔ "+tx("복사됨","Copied")}catch(_){b.textContent=tx("복사 실패","Copy failed")}});
+  md.querySelector('[data-s="close"]').addEventListener("click",close);setTimeout(()=>{const f=md.querySelector(".sh-btns > *");if(f)try{f.focus({preventScroll:true})}catch(_){}},50)}
+ for(const id of ["gameOverOverlay","endingOverlay"]){const pa=document.querySelector("#"+id+" .panel-actions");if(!pa)continue;const b=document.createElement("button");b.type="button";b.className="ghost-button big share-run";b.dataset.share="1";pa.appendChild(b)}
+ const relang=()=>{for(const b of document.querySelectorAll("[data-share]"))b.textContent="📤 "+tx("결과 공유","Share")};relang();
+ document.addEventListener("click",e=>{const b=e.target.closest("[data-share]");if(b&&state&&state.p)open()});
+ const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()}})();
+
+/* ================= 📦 예전 주소에서 기록 옮기기: 예전 사이트가 #migrate=코드 로 보내 주면 한 번 물어보고 가져와요 ================= */
+(()=>{const m=/^#migrate=([A-Za-z0-9_-]+)$/.exec(location.hash||"");if(!m)return;try{history.replaceState(null,"",location.pathname+location.search)}catch(_){}
+ let o=null;try{const b64=m[1].replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b64+"===".slice((b64.length+3)%4));o=JSON.parse(decodeURIComponent(escape(bin)))}catch(_){o=null}
+ if(!o||!o.d||!window.__saveCodec)return;const S=window.__saveCodec.summary(o);if(!S.coins&&!S.wins&&!S.ach&&S.chars<=1)return;
+ setTimeout(()=>{const hasLocal=!!localStorage.getItem("ps_save_v1");
+  if(confirm(tx("예전 주소에서 쓰던 기록을 가져올까요?\n코인 "+S.coins+" · 캐릭터 "+S.chars+" · 클리어 "+S.wins+" · 업적 "+S.ach+(hasLocal?"\n\n⚠ 지금 이 주소의 기록은 예전 기록으로 바뀌어요.":""),"Bring over your progress from the old address?\nCoins "+S.coins+" · Characters "+S.chars+" · Clears "+S.wins+" · Achievements "+S.ach+(hasLocal?"\n\n⚠ Current progress here will be replaced.":""))))window.__saveCodec.applyObj(o)},900)})();
+
+/* ================= 🔒 개인정보처리방침 링크 (설정 → 데이터) ================= */
+(()=>{const g=document.querySelector('.st-grid[data-st="data"]');if(!g)return;const a=document.createElement("a");a.className="setting-row";a.id="privacyRow";a.href="privacy.html";a.target="_blank";a.rel="noopener";a.style.textDecoration="none";a.innerHTML='<span class="row-text"><strong></strong><small></small></span><span class="row-right"><b class="state-text">↗</b></span>';
+ const wipe=document.getElementById("wipeRow");g.insertBefore(a,wipe||null);
+ const relang=()=>{a.querySelector("strong").textContent=tx("🔒 개인정보처리방침","🔒 Privacy Policy");a.querySelector("small").textContent=tx("어떤 정보를 저장하고 어떻게 지우는지 알려 드려요","What we store and how to delete it")};relang();
+ const _r=window.__backupRelang;window.__backupRelang=()=>{if(_r)_r();relang()}})();
 })();
