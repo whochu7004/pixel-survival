@@ -141,6 +141,8 @@ heal_z:g=>{icDrop(g,8,14.6,4.6,IK);icDrop(g,8,14,3.8,"#e0523a");icDrop(g,8,13.4,
 heart_z:g=>{icFeather(g,3.2,6.6,.55,-2.5,FC[1]);icFeather(g,12.8,6.6,.55,-.64,FC[1]);const P=[[4.5,6],[11.5,6],[11.5,10],[8,14],[4.5,10]];g.lineJoin="round";g.strokeStyle=IK;g.lineWidth=2.4;g.beginPath();P.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.stroke();icPoly(g,P,"#e0523a");icCirc(g,6.4,7.4,1.3,"#ff8a5a");icCirc(g,9.6,7.4,1.3,"#ff8a5a");icRect(g,7,10,2,1,"#a8322a")}
 });
 
+/* 흡혈 송곳니: per = 한 번 고를 때 처치당 회복량 · cap = 1초에 회복할 수 있는 최대량 (최대 체력 비율) */
+const LEECH={per:.2,cap:.015};
 const upgrades=[
 {id:"ad",name:"타오르는 불꽃",nameEn:"Blazing Flame",desc:"불꽃 피해 +1",descEn:"Flame damage +1",apply:()=>state.p.arrowDamage++},
 {id:"ap",name:"꿰뚫는 화염",nameEn:"Piercing Fire",desc:"불꽃 관통 +3명",descEn:"Flame pierce +3",apply:()=>state.p.arrowPierce+=3},
@@ -153,7 +155,7 @@ const upgrades=[
 {id:"magnet",name:"불씨 등불",nameEn:"Ember Lantern",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",apply:()=>state.p.pickup*=1.15},
 {id:"heal",name:"노릇한 고기",nameEn:"Roasted Meat",desc:"체력 20 회복",descEn:"Restore 20 HP",apply:()=>state.p.hp=Math.min(state.p.maxHp,state.p.hp+20)},
 {id:"heart",name:"단단한 비늘",nameEn:"Hard Scales",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",apply:()=>{state.p.maxHp+=20;state.p.hp=Math.min(state.p.maxHp,state.p.hp+20)}},
-{id:"leech",name:"흡혈 송곳니",nameEn:"Vampire Fang",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",apply:()=>{state.p.killHeal=(state.p.killHeal||0)+.5}}
+{id:"leech",name:"흡혈 송곳니",nameEn:"Vampire Fang",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",apply:()=>{state.p.killHeal=(state.p.killHeal||0)+LEECH.per}}
 ];
 /* ===== 등급 시스템 (커먼 회색 / 언커먼 초록 / 에픽 보라 / 레전더리 노랑 / 미스틱 빨강) ===== */
 const RARITY={limit:{n:"한계 돌파",nEn:"Limit Break",c:"#ff7ad8"},common:{n:"커먼",nEn:"Common",c:"#9aa0a8"},uncommon:{n:"언커먼",nEn:"Uncommon",c:"#4ade80"},epic:{n:"에픽",nEn:"Epic",c:"#b06cff"},legendary:{n:"레전더리",nEn:"Legendary",c:"#ffd54a"},mythic:{n:"미스틱",nEn:"Mythic",c:"#ff4a5a"}};
@@ -174,7 +176,7 @@ storm:{stats:p=>[[tx("메테오 단계","Meteor level"),p.lightning,p.lightning+
 speed:{stats:p=>[[tx("이동 속도","Move speed"),Math.round(p.speed),Math.round(p.speed*1.05)]],tip:"적 사이를 빠져나가기 쉬워져요. 가만히 있으면 둘러싸여요!",tipEn:"Slip between enemies more easily. Stand still and you'll be surrounded!"},
 magnet:{stats:p=>[[tx("흡수 범위","Pickup range"),Math.round(p.pickup),Math.round(p.pickup*1.15)]],tip:"불씨 조각을 멀리서도 끌어당겨 레벨업이 빨라져요.",tipEn:"Pull in ember shards from farther away to level up faster."},
 heal:{stats:p=>{const n=Math.min(p.maxHp,p.hp+20);return[[tx("체력","HP"),Math.round(p.hp),Math.round(n)],[tx("체력 비율","HP %"),Math.round(p.hp/p.maxHp*100)+"%",Math.round(n/p.maxHp*100)+"%"]]},tip:"위험할 때 바로 쓰는 응급 회복이에요. 최대 체력은 늘지 않아요.",tipEn:"An emergency heal for tight spots. Does not raise max HP."},
-leech:{stats:p=>[[tx("처치당 회복","Heal per kill"),p.killHeal||0,(p.killHeal||0)+.5]],tip:"적을 쓰러뜨릴 때마다 조금씩 회복해요. 적이 많이 몰려올수록 든든해요.",tipEn:"Heal a little with every kill. The bigger the horde, the better it gets."},
+leech:{stats:p=>[[tx("처치당 회복","Heal per kill"),fmt(p.killHeal||0),fmt((p.killHeal||0)+LEECH.per)]],tip:"적을 쓰러뜨릴 때마다 조금씩 회복해요. 적이 많이 몰려올수록 든든해요.",tipEn:"Heal a little with every kill. The bigger the horde, the better it gets."},
 heart:{stats:p=>[[tx("최대 체력","Max HP"),p.maxHp,p.maxHp+20],[tx("현재 체력","Current HP"),Math.round(p.hp),Math.round(Math.min(p.maxHp+20,p.hp+20))]],tip:"더 오래 버티는 튼튼한 몸! 최대 체력이 늘고 그만큼 회복돼요.",tipEn:"A sturdier body to last longer! Raises max HP and heals the same amount."}
 };
 upgrades.forEach(u=>{u.info=UP_INFO[u.id]});
@@ -368,7 +370,7 @@ storm:{name:"주작 강림",nameEn:"Zhuque Descends",desc:"하늘에서 불의 �
 speed:{name:"날개 가르기",nameEn:"Wing Cleave",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed_z",stats:UP_INFO.speed.stats,tip:"바람을 가르며 적 사이를 빠져나가기 쉬워져요. 가만히 있으면 둘러싸여요!",tipEn:"Cut through the wind and slip between enemies. Stand still and you'll be surrounded!"},
 magnet:{name:"불새의 눈",nameEn:"Firebird's Eye",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet_z",stats:UP_INFO.magnet.stats,tip:"먼 곳의 불씨 조각도 알아보고 끌어당겨 레벨업이 빨라져요.",tipEn:"Spot and pull in distant ember shards to level up faster."},
 heal:{name:"불사조의 눈물",nameEn:"Phoenix Tears",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal_z",stats:UP_INFO.heal.stats,tip:"위험할 때 바로 쓰는 응급 회복이에요. 최대 체력은 늘지 않아요.",tipEn:"An emergency heal for tight spots. Does not raise max HP."},
-leech:{name:"핏빛 깃털",nameEn:"Crimson Plume",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"베어 넘긴 적의 기운을 깃털로 빨아들여요.",tipEn:"Your feathers drink the life of every foe you cut down."},
+leech:{name:"핏빛 깃털",nameEn:"Crimson Plume",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"베어 넘긴 적의 기운을 깃털로 빨아들여요.",tipEn:"Your feathers drink the life of every foe you cut down."},
 heart:{name:"불사조의 깃옷",nameEn:"Phoenix Plumage",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart_z",stats:UP_INFO.heart.stats,tip:"더 오래 버티는 튼튼한 깃털옷! 최대 체력이 늘고 그만큼 회복돼요.",tipEn:"A sturdier feathered cloak! Raises max HP and heals the same amount."}
 });
 /* 주작 전용 레벨업 풀: 불꽃 깃털은 8발(=360°)까지만 등장 */
@@ -420,7 +422,7 @@ storm:{name:"빙결 감옥",nameEn:"Ice Prison",desc:"하늘에서 얼음 기둥
 speed:{name:"느긋한 헤엄",nameEn:"Leisurely Swim",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed_h",stats:UP_INFO.speed.stats,tip:"현무는 느린 편이라 조금만 빨라져도 큰 차이가 나요.",tipEn:"Hyunmu is slow, so even a little speed makes a big difference."},
 magnet:{name:"거북의 감각",nameEn:"Tortoise Sense",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet_h",stats:UP_INFO.magnet.stats,tip:"흡수 범위가 좁은 현무에게 특히 쓸모 있어요.",tipEn:"Especially useful for Hyunmu's narrow pickup range."},
 heal:{name:"차가운 샘물",nameEn:"Cool Spring",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal_h",stats:UP_INFO.heal.stats,tip:"위험할 때 바로 쓰는 응급 회복이에요. 최대 체력은 늘지 않아요.",tipEn:"An emergency heal for tight spots. Does not raise max HP."},
-leech:{name:"독사의 흡혈",nameEn:"Viper's Drain",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"뱀이 쓰러진 적의 기운을 빨아들여 현무를 치유해요.",tipEn:"The serpent drains fallen foes to mend Hyunmu."},
+leech:{name:"독사의 흡혈",nameEn:"Viper's Drain",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"뱀이 쓰러진 적의 기운을 빨아들여 현무를 치유해요.",tipEn:"The serpent drains fallen foes to mend Hyunmu."},
 heart:{name:"두꺼운 등껍질",nameEn:"Thick Shell",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart_h",stats:UP_INFO.heart.stats,tip:"더 두꺼운 등껍질로 더 오래 버텨요.",tipEn:"A thicker shell to last even longer."}
 };
 /* 현무 레벨업 풀: id -> [등급, 등장 확률(%)] (합계 100) */
@@ -442,7 +444,7 @@ storm:{name:"벼락 발톱",nameEn:"Thunder Claw",desc:"하늘에서 벼락이 �
 speed:{name:"날쌘 몸놀림",nameEn:"Nimble Body",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"원래 빠른 백호가 더 빨라져요.",tipEn:"The already-fast Baekho gets even faster."},
 magnet:{name:"예민한 수염",nameEn:"Keen Whiskers",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"멀리 있는 불씨 조각도 느껴요.",tipEn:"Sense shards from farther away."},
 heal:{name:"사냥한 고기",nameEn:"Fresh Catch",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"체력이 낮은 백호의 응급 회복이에요.",tipEn:"An emergency heal for low-HP Baekho."},
-leech:{name:"포식자의 피",nameEn:"Predator's Blood",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"많이 잡는 백호와 특히 잘 맞아요.",tipEn:"A great match for Baekho's fast kills."},
+leech:{name:"포식자의 피",nameEn:"Predator's Blood",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"많이 잡는 백호와 특히 잘 맞아요.",tipEn:"A great match for Baekho's fast kills."},
 heart:{name:"두꺼운 털가죽",nameEn:"Thick Pelt",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"약한 몸을 보완해 줘요.",tipEn:"Shores up Baekho's frail body."}};
 Object.assign(BUP,SK);const BUP_RARITY={dash:["epic",12],ad:["uncommon",11],ar:["common",13],ap:["epic",5],leech:["uncommon",7],heal:["common",10],speed:["common",10],magnet:["common",10],b_prey:["uncommon",5],heart:["uncommon",9],b_ghost:["epic",4],b_chain:["legendary",3],b_roar:["mythic",1]};
 const BAPPLY={ap:()=>{const p=state.p;p.clawReach=(p.clawReach||BAEKHO.claw.reach)+12;p.clawArc=Math.min(2.6,(p.clawArc||BAEKHO.claw.arc)+.17)},
@@ -461,7 +463,7 @@ storm:{name:"용오름",nameEn:"Dragon Spout",desc:"하늘에서 벼락이 쏟�
 speed:{name:"구름 타기",nameEn:"Cloud Ride",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"구름을 타고 가볍게 움직여요.",tipEn:"Glide along on the clouds."},
 magnet:{name:"여의주 감각",nameEn:"Pearl Sense",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"여의주가 멀리 있는 조각도 끌어와요.",tipEn:"The pearl draws in distant shards."},
 heal:{name:"봄 이슬",nameEn:"Spring Dew",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"위험할 때 쓰는 응급 회복이에요.",tipEn:"An emergency heal."},
-leech:{name:"생명의 비",nameEn:"Rain of Life",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"번개로 한꺼번에 잡는 청룡과 잘 맞아요.",tipEn:"Great with Cheongryong's mass chain kills."},
+leech:{name:"생명의 비",nameEn:"Rain of Life",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"번개로 한꺼번에 잡는 청룡과 잘 맞아요.",tipEn:"Great with Cheongryong's mass chain kills."},
 heart:{name:"푸른 비늘",nameEn:"Azure Scales",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"더 단단한 비늘로 오래 버텨요.",tipEn:"Tougher scales to last longer."}};
 Object.assign(CUP,SK);const CUP_RARITY={rain:["epic",12],ad:["uncommon",11],ap:["epic",7],ar:["common",12],leech:["uncommon",6],heal:["common",10],speed:["common",9],magnet:["common",9],heart:["uncommon",10],c_web:["epic",7],c_spout:["legendary",5],c_ascend:["mythic",2]};
 const CAPPLY={ap:()=>{state.p.chainJumps=(state.p.chainJumps||0)+1},
@@ -483,7 +485,7 @@ storm:{name:"하늘의 돌비",nameEn:"Stone Rain",desc:"하늘에서 바위가 
 speed:{name:"구름 걸음",nameEn:"Cloud Step",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"황금 구름을 타고 가볍게 움직여요.",tipEn:"Glide along on golden clouds."},
 magnet:{name:"금빛 수염",nameEn:"Golden Whiskers",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"멀리 있는 조각도 느껴요.",tipEn:"Sense shards from farther away."},
 heal:{name:"오곡 공양",nameEn:"Harvest Offering",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"위험할 때 쓰는 응급 회복이에요.",tipEn:"An emergency heal."},
-leech:{name:"생명의 대지",nameEn:"Living Earth",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"기둥으로 한꺼번에 잡는 황룡과 잘 맞아요.",tipEn:"Great with Hwangryong's pillar sweeps."},
+leech:{name:"생명의 대지",nameEn:"Living Earth",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"기둥으로 한꺼번에 잡는 황룡과 잘 맞아요.",tipEn:"Great with Hwangryong's pillar sweeps."},
 seal:{name:"오행 상생",nameEn:"Five-Phase Harmony",desc:"봉인 폭발 피해 +30% · 범위 +12 (처음 고르면 봉인에 필요한 속성 -1)",descEn:"Seal blast damage +30% · radius +12 (first pick: one fewer element needed)",icon:"seal_w",stats:p=>[[tx("필요 속성","Elements needed"),Math.max(2,HWANG.seal.need-(p.sealEase||0)),Math.max(2,HWANG.seal.need-1)],[tx("폭발 피해","Blast damage"),Math.round((p.sealMul||1)*100)+"%",Math.round((p.sealMul||1)*130)+"%"]],tip:"속성이 2개만 모여도 봉인돼서 연쇄 폭발이 훨씬 잦아져요.",tipEn:"Seals trigger with just 2 elements, so chain blasts happen far more often."},
 heart:{name:"단단한 용린",nameEn:"Sturdy Dragonhide",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"더 오래 버텨요.",tipEn:"Last longer."}};
 Object.assign(WUP,SK);const WUP_RARITY={seal:["epic",6],cycle:["epic",9],ad:["uncommon",10],ap:["epic",7],ar:["common",11],gscale:["uncommon",7],leech:["uncommon",6],heal:["common",8],speed:["common",7],magnet:["common",8],heart:["uncommon",9],w_ley:["epic",6],w_form:["legendary",4],w_desc:["mythic",2]};
@@ -519,7 +521,7 @@ grace:{name:"깊은 은총",nameEn:"Deeper Grace",desc:"보호막 최대치 +10%
 speed:{name:"구름 발굽",nameEn:"Cloud Hooves",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"구름을 밟고 가볍게 달려요.",tipEn:"Trot lightly across the clouds."},
 magnet:{name:"상서로운 기운",nameEn:"Auspicious Aura",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"멀리 있는 조각도 끌어와요.",tipEn:"Draw in distant shards."},
 heal:{name:"성스러운 샘",nameEn:"Holy Spring",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"넘치는 회복은 보호막이 돼요.",tipEn:"Overflow becomes a shield."},
-leech:{name:"정화의 빛",nameEn:"Purifying Light",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"낙인과 함께라면 회복이 끊이지 않아요.",tipEn:"With Brand, the healing never stops."},
+leech:{name:"정화의 빛",nameEn:"Purifying Light",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"낙인과 함께라면 회복이 끊이지 않아요.",tipEn:"With Brand, the healing never stops."},
 heart:{name:"상서로운 비늘",nameEn:"Auspicious Scales",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"보호막 최대치도 함께 늘어나요.",tipEn:"Raises the shield cap too."}};
 Object.assign(QUP,SK);
 const QUP_RARITY={smite:["epic",11],ad:["uncommon",11],ap:["epic",6],ar:["common",12],grace:["uncommon",7],leech:["uncommon",5],heal:["common",8],speed:["common",8],magnet:["common",7],heart:["uncommon",7],q_bell:["uncommon",6],q_prism:["epic",7],q_angel:["legendary",3],q_gate:["mythic",2]};
@@ -552,7 +554,7 @@ ar:{name:"빠른 숨결",nameEn:"Quick Breath",desc:"공격 속도 +6%",descEn:"
 speed:{name:"물살 타기",nameEn:"Ride the Current",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"물결을 타듯 미끄러져요.",tipEn:"Glide as if on the current."},
 magnet:{name:"물안개 손짓",nameEn:"Beckoning Mist",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"멀리 있는 조각도 끌어와요.",tipEn:"Draw in distant shards."},
 heal:{name:"맑은 샘물",nameEn:"Clear Spring",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"연못의 맑은 물로 기운을 차려요.",tipEn:"Refresh yourself with clear pond water."},
-leech:{name:"독의 순환",nameEn:"Venom Cycle",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"중독된 적이 쓰러질수록 기운이 돌아와요.",tipEn:"Each poisoned foe that falls restores you."},
+leech:{name:"독의 순환",nameEn:"Venom Cycle",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"중독된 적이 쓰러질수록 기운이 돌아와요.",tipEn:"Each poisoned foe that falls restores you."},
 heart:{name:"단단한 비늘",nameEn:"Hardened Scales",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"천 년을 버틴 비늘이에요.",tipEn:"Scales that endured a thousand years."}};
 Object.assign(IUP,SK);
 const IUP_RARITY={im_fang:["epic",10],im_coil:["uncommon",9],im_pool:["uncommon",9],im_shed:["legendary",4],ad:["uncommon",11],ap:["epic",5],ar:["common",14],heal:["common",10],speed:["common",8],magnet:["common",7],leech:["uncommon",5],heart:["uncommon",8]};
@@ -630,14 +632,15 @@ $("pauseTop").addEventListener("click",e=>{e.currentTarget.blur();pause()});
 ui.pause.addEventListener("click",()=>pause());
 $("startButton").addEventListener("click",e=>diffUI.open("story",e.currentTarget));$("restartButton").addEventListener("click",reset);$("restartTop").addEventListener("click",e=>{e.currentTarget.blur();if(state&&state.p&&!state.dead&&!state.won&&state.time>0){quitUI.open("restart");return}reset()});
 /* 몹 스폰 배율(기본 대비 몇 배) / 동시에 존재할 수 있는 최대 몹 수 */
+const SPAWN_OUT=[90,180]; // 적이 나타나는 곳: 화면 가장자리에서 이만큼(px) 바깥 (예전 20)
 const SPAWN_MUL=4.5,MAX_ENEMIES=500,BOSS_NIGHT_GAP=1.7,IGNIS_BOSS=1.25; // IGNIS_BOSS: 이그니가 보스에게 주는 피해 배율
 /* 초반 숨 고르기: NIGHT 1~EARLY_SPAWN.full은 적이 mul배 느리게 나오고, NIGHT EARLY_SPAWN.end까지 서서히 보통으로 */
 const EARLY_SPAWN={full:5,end:10,mul:1.35};
 const earlySpawn=()=>{if(state.mode==="tower"||state.rush)return 1;const n=state.night||1,E=EARLY_SPAWN;return n<=E.full?E.mul:n>=E.end?1:E.mul-(E.mul-1)*(n-E.full)/(E.end-E.full)}; // BOSS_NIGHT_GAP: 보스전 중에는 졸개가 이 배율만큼 덜 자주 나와요 (보스에 집중)
  // 밸런스 패치: 스폰 1.5배 (예전 3 / 400)
 function spawnEnemy(){
-let side=Math.floor(Math.random()*4),x=side===0?cam.x-20:side===1?cam.x+W+20:rand(cam.x,cam.x+W),y=side===2?cam.y-20:side===3?cam.y+H+20:rand(cam.y,cam.y+H);
-if(side<2)y=rand(cam.y,cam.y+H);else x=rand(cam.x,cam.x+W);
+const SM=rand(SPAWN_OUT[0],SPAWN_OUT[1]);let side=Math.floor(Math.random()*4),x=side===0?cam.x-SM:side===1?cam.x+W+SM:0,y=side===2?cam.y-SM:side===3?cam.y+H+SM:0;
+if(side<2)y=rand(cam.y-SM,cam.y+H+SM);else x=rand(cam.x-SM,cam.x+W+SM);x=clamp(x,20,WW-20);y=clamp(y,40,WH-20);
 const T=state.mode==="tower",D=TOWER_DIFF,fl=(state.floor||1)-1;
 let roll=Math.random(),tank=roll<(T?Math.min(D.tankMax,D.tankBase+fl*D.tankPerFloor):Math.min(.28,state.time/240)),fast=!tank&&roll>.78;
 const rr=Math.random(),R=RANGED,toadP=T?(fl+1>=R.toad.floor?R.toad.towerP:0):Math.min(R.toad.max,Math.max(0,(state.time-R.toad.from)/R.toad.ramp)),wispP=T?(fl+1>=R.wisp.floor?R.wisp.towerP:0):Math.min(R.wisp.max,Math.max(0,(state.time-R.wisp.from)/R.wisp.ramp));
@@ -838,7 +841,7 @@ function evHud(){const ev=state.ev;if(!ev)return;
   ctx.save();ctx.translate(ax,ay);ctx.rotate(a);ctx.globalAlpha=.7+.3*Math.sin(state.time*8);ctx.fillStyle="#ffd54a";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-10);ctx.lineTo(-4,0);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.restore()}}let txt=tx(EV_NAME[ev.k][0],EV_NAME[ev.k][1]);
  if(ev.k==="thief"&&ev.thief&&ev.thief.hp>0&&!ev.got)txt+=" "+Math.max(0,Math.ceil(NIGHT_EVENT.thief.time-ev.t))+tx("초","s");
  if(ev.k==="elite")txt+=" "+ev.pack.filter(e=>e.hp<=0).length+"/"+ev.pack.length;
- ctx.save();ctx.font="bold 12px monospace";const w=ctx.measureText(txt).width+14,y=settings.fps&&!document.body.classList.contains("touch")?68+(window.__fpsH||16)+4:68;ctx.fillStyle=ev.k==="blood"?"#3a0a10dd":"#1a1206dd";ctx.fillRect(12,y,w,18);ctx.fillStyle=ev.k==="blood"?"#ff8a8a":"#ffd54a";ctx.textAlign="left";ctx.fillText(txt,19,y+13);ctx.restore()}
+ ctx.save();ctx.font="bold 12px monospace";const it=state.items||{},w=ctx.measureText(txt).width+14,y=relics.some(r=>it[r.id])&&relicBar.slide<.5?98:70;ctx.fillStyle=ev.k==="blood"?"#3a0a10dd":"#1a1206dd";ctx.fillRect(12,y,w,18);ctx.fillStyle=ev.k==="blood"?"#ff8a8a":"#ffd54a";ctx.textAlign="left";ctx.fillText(txt,19,y+13);ctx.restore()}
 function zig(x1,y1,x2,y2,n,j){const pts=[{x:x1,y:y1}];for(let i=1;i<n;i++){const t=i/n;pts.push({x:x1+(x2-x1)*t+rand(-j,j),y:y1+(y2-y1)*t+rand(-j,j)})}pts.push({x:x2,y:y2});return pts}
 const SPORE_PAL={fire:["#ff8a2a","#c0301a","#ffb04a","#ffe08a"],ice:["#8da2ff","#3a4a9a","#a8baff","#e0e8ff"],dark:["#b27be0","#7b3fb8","#c08cf0","#ead3ff"]};
 const METEOR_FALL=.45;
@@ -974,7 +977,7 @@ if(p.lightning){state.lightTimer-=dt;if(state.lightTimer<=0){let t=nearest(p,tru
 for(const a of state.arrows){a.x+=a.vx*dt;a.y+=a.vy*dt;a.life-=dt;for(const e of state.enemies)if(!a.hit.has(e)&&inMap(e)&&dist2(a,e)<(a.r+e.r)**2){a.hit.add(e);hurt(e,a.damage,"#ffd070",a.src||(a.feather?"feather":"main"));if(a.slow&&!e.boss)e.slowT=Math.max(e.slowT||0,a.slow);if(a.boom)fireBoom(a,e);if(a.bnc>0){let nt=null,bd=SKN.i_bounce.range**2;for(const o of state.enemies){if(o===e||a.hit.has(o)||o.ghost||!inMap(o)||o.hp<=0)continue;const d2=dist2(o,a);if(d2<bd){bd=d2;nt=o}}if(nt){a.bnc--;const sp=Math.hypot(a.vx,a.vy),dx=nt.x-a.x,dy=nt.y-a.y,dd=Math.hypot(dx,dy)||1;a.vx=dx/dd*sp;a.vy=dy/dd*sp;a.life=Math.max(a.life,.9);burst(a.x,a.y,"#ffb070",3);break}}if(--a.pierce<=0){a.life=0;break}}}
 state.arrows=state.arrows.filter(a=>a.life>0&&a.x>-20&&a.x<WW+20&&a.y>-20&&a.y<WH+20);
 for(const e of state.enemies){let vx=p.x-e.x,vy=p.y-e.y,d=Math.hypot(vx,vy)||1;if(e.boss)bossAI(e,dt,vx/d,vy/d);else if(e.stunT>0){}else if(e.charmT>0){gmCharmAI(e,dt)}else if(e.fearT>0){const sl=e.slowT>0?.45:1;e.x-=vx/d*e.speed*.9*sl*dt;e.y-=vy/d*e.speed*.9*sl*dt}else if(e.mm)mapMobAI(e,dt,vx/d,vy/d,d);else if(e.ai)rangedAI(e,dt,vx/d,vy/d,d);else if(e.type==="lantern"){}else{const sl=e.slowT>0?.45:1;e.x+=vx/d*e.speed*sl*dt;e.y+=vy/d*e.speed*sl*dt;if(state.mode==="tower"){const h=rockPush(e,e.r);if(h){const gx=-h.ny,gy=h.nx,dot=gx*vx+gy*vy,sg=Math.abs(dot)>1?Math.sign(dot):(e.ph>3.14?1:-1);e.x+=gx*sg*e.speed*dt*.6;e.y+=gy*sg*e.speed*dt*.6}}}if(d<p.r+e.r&&p.invuln<=0&&e.damage>0&&!(e.charmT>0)){p.hp-=e.damage*(p.guard||1);p.invuln=.8;burst(p.x,p.y,"#ff6b78",8);if(p.hp<=0){p.hp=0;die()}}}
-let alive=[];for(const e of state.enemies){if(e.hp<=0){state.kills++;rec.kill(e.type);if(e.mm==="shroom"&&!e.mkid&&!state.win)mmSplit(e,alive);if(e.mm==="frog"&&!state.win)frogPop(e);if(e.elite)rec.kill("elite");if(e.burnT>0)elemSpread(e);if(e.sealT>0)hwSealBoom(e);if(e.prey)skPreyKill(e);if(e.brandT>0&&p.charId==="qilin")qHeal(QILIN.brand.heal+(p.brandHeal||0));if(p.killHeal&&p.hp>0&&p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+p.killHeal);if(Math.random()<.15)burst(p.x,p.y-10,"#7dff9a",1)}if(state.mode==="tower"&&!e.boss&&!state.portal)state.floorKills++;state.gems.push({x:e.x,y:e.y,r:5,value:e.xpv??((e.xb??e.maxHp/(e.hpMul||1))>1?6:3),phase:rand(0,6)});if(e.elite)for(let i=0;i<3;i++)state.gems.push({x:e.x+rand(-14,14),y:e.y+rand(-14,14),r:5,value:5,phase:rand(0,6)});if(Math.random()<MAGNET_DROP)state.magnets.push({x:e.x,y:e.y,phase:rand(0,6)});burst(e.x,e.y,e.color,8);baekhoKill();if(state.rs&&e.elite)state.rs.elites++;if(e.boss){rec.boss(e.type);if(e.gateStage)hwGateWin(e);if(state.rs)state.rs.bosses.push({t:e.type,time:state.time,f:state.floor});for(let i=0;i<12;i++)state.gems.push({x:e.x+rand(-34,34),y:e.y+rand(-34,34),r:5,value:5,phase:rand(0,6)});p.hp=Math.min(p.maxHp,p.hp+25);burst(e.x,e.y,e.color,36);state.banner={text:tx("BOSS 처치!","BOSS DEFEATED!"),t:2};if(e.type==="warden"||e.type==="astra")openPortal(e.x,e.y,true);if(e.type==="astra"){dragonImpact(e,true);state.flash=1;state.flashC="#fff4d8";state.shake=24;for(let i=0;i<4;i++)ringFx(e.x,e.y,20,200+i*90,.6+i*.2,i%2?"#fff0a0":"#ff5a12",14,.6);for(let i=0;i<80;i++){const a=rand(0,6.283),v=rand(150,520);fireP(e.x,e.y,Math.cos(a)*v,Math.sin(a)*v,rand(.5,1.2),rand(3,6))}state.banner={text:tx("흑룡왕을 쓰러뜨렸다!","The Black Dragon King has fallen!"),t:3}}if(e.type==="shadow"&&state.rush){}else if(e.type==="shadow"&&state.endless){state.banner={text:tx("그림자를 넘어섰다 — 무한의 밤은 계속된다!","Past the shadow — the endless night goes on!"),t:3};if(!state.endPass){state.endPass=1;rec.addCoins(ENDLESS.passCoin,true)}}else if(e.type==="shadow"){state.win={t:3.2};state.banner={text:tx("식음의 그림자 처치!","The Chilling Shadow is defeated!"),t:3}}}}else alive.push(e)}state.enemies=alive;if(!state.enemies.some(o=>o.type==="witch")&&state.enemies.some(o=>o.type==="lantern")){for(const o of state.enemies)if(o.type==="lantern")burst(o.x,o.y,"#7affe0",10);state.enemies=state.enemies.filter(o=>o.type!=="lantern")}if(state.win&&!state.winDone){state.winDone=true;state.eb=[];for(const o of state.enemies)o.hp=0}
+let alive=[];for(const e of state.enemies){if(e.hp<=0){state.kills++;rec.kill(e.type);if(e.mm==="shroom"&&!e.mkid&&!state.win)mmSplit(e,alive);if(e.mm==="frog"&&!state.win)frogPop(e);if(e.elite)rec.kill("elite");if(e.burnT>0)elemSpread(e);if(e.sealT>0)hwSealBoom(e);if(e.prey)skPreyKill(e);if(e.brandT>0&&p.charId==="qilin")qHeal(QILIN.brand.heal+(p.brandHeal||0));if(p.killHeal&&p.hp>0&&p.hp<p.maxHp&&(p.khBud||0)>0){const kh=Math.min(p.killHeal,p.khBud);p.khBud-=kh;p.hp=Math.min(p.maxHp,p.hp+kh);if(Math.random()<.15)burst(p.x,p.y-10,"#7dff9a",1)}if(state.mode==="tower"&&!e.boss&&!state.portal)state.floorKills++;state.gems.push({x:e.x,y:e.y,r:5,value:e.xpv??((e.xb??e.maxHp/(e.hpMul||1))>1?6:3),phase:rand(0,6)});if(e.elite)for(let i=0;i<3;i++)state.gems.push({x:e.x+rand(-14,14),y:e.y+rand(-14,14),r:5,value:5,phase:rand(0,6)});if(Math.random()<MAGNET_DROP)state.magnets.push({x:e.x,y:e.y,phase:rand(0,6)});burst(e.x,e.y,e.color,8);baekhoKill();if(state.rs&&e.elite)state.rs.elites++;if(e.boss){rec.boss(e.type);if(e.gateStage)hwGateWin(e);if(state.rs)state.rs.bosses.push({t:e.type,time:state.time,f:state.floor});for(let i=0;i<12;i++)state.gems.push({x:e.x+rand(-34,34),y:e.y+rand(-34,34),r:5,value:5,phase:rand(0,6)});p.hp=Math.min(p.maxHp,p.hp+25);burst(e.x,e.y,e.color,36);state.banner={text:tx("BOSS 처치!","BOSS DEFEATED!"),t:2};if(e.type==="warden"||e.type==="astra")openPortal(e.x,e.y,true);if(e.type==="astra"){dragonImpact(e,true);state.flash=1;state.flashC="#fff4d8";state.shake=24;for(let i=0;i<4;i++)ringFx(e.x,e.y,20,200+i*90,.6+i*.2,i%2?"#fff0a0":"#ff5a12",14,.6);for(let i=0;i<80;i++){const a=rand(0,6.283),v=rand(150,520);fireP(e.x,e.y,Math.cos(a)*v,Math.sin(a)*v,rand(.5,1.2),rand(3,6))}state.banner={text:tx("흑룡왕을 쓰러뜨렸다!","The Black Dragon King has fallen!"),t:3}}if(e.type==="shadow"&&state.rush){}else if(e.type==="shadow"&&state.endless){state.banner={text:tx("그림자를 넘어섰다 — 무한의 밤은 계속된다!","Past the shadow — the endless night goes on!"),t:3};if(!state.endPass){state.endPass=1;rec.addCoins(ENDLESS.passCoin,true)}}else if(e.type==="shadow"){state.win={t:3.2};state.banner={text:tx("식음의 그림자 처치!","The Chilling Shadow is defeated!"),t:3}}}}else alive.push(e)}state.enemies=alive;if(!state.enemies.some(o=>o.type==="witch")&&state.enemies.some(o=>o.type==="lantern")){for(const o of state.enemies)if(o.type==="lantern")burst(o.x,o.y,"#7affe0",10);state.enemies=state.enemies.filter(o=>o.type!=="lantern")}if(state.win&&!state.winDone){state.winDone=true;state.eb=[];for(const o of state.enemies)o.hp=0}
 for(const g of state.gems){g.phase+=dt*4;if(g.pull){g.v=Math.min(1500,(g.v||260)+dt*1800);let vx=p.x-g.x,vy=p.y-g.y,l=Math.hypot(vx,vy)||1,st=Math.min(l,g.v*dt);g.x+=vx/l*st;g.y+=vy/l*st;continue}let d=Math.sqrt(dist2(p,g));if(d<p.pickup){let pull=(p.pickup-d)/p.pickup,vx=p.x-g.x,vy=p.y-g.y,l=Math.hypot(vx,vy)||1;g.x+=vx/l*(70+pull*280)*dt;g.y+=vy/l*(70+pull*280)*dt}}
 state.gems=state.gems.filter(g=>{if(dist2(p,g)<(p.r+g.r+3)**2){xpGain(g.value);return false}return true});
 for(const m of state.magnets){m.phase+=dt*4;const d=Math.sqrt(dist2(p,m));if(d<p.pickup){const l=d||1,sp=(90+(p.pickup-d)/p.pickup*280)*dt;m.x+=(p.x-m.x)/l*sp;m.y+=(p.y-m.y)/l*sp}}
@@ -1438,7 +1441,7 @@ ar:{name:"재빠른 손짓",nameEn:"Quick Gesture",desc:"공격 속도 +6%",desc
 speed:{name:"여우 걸음",nameEn:"Fox Step",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"사뿐사뿐 빠르게.",tipEn:"Light and quick."},
 magnet:{name:"달빛 손짓",nameEn:"Moonlit Beckon",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"멀리 있는 조각도 끌어와요.",tipEn:"Draw in distant shards."},
 heal:{name:"산딸기",nameEn:"Wild Berries",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"숲에서 딴 새콤한 산딸기예요.",tipEn:"Tart berries from the woods."},
-leech:{name:"정기 흡수",nameEn:"Essence Draw",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"쓰러진 적의 기운을 빨아들여요.",tipEn:"Draw in the spirit of fallen foes."},
+leech:{name:"정기 흡수",nameEn:"Essence Draw",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"쓰러진 적의 기운을 빨아들여요.",tipEn:"Draw in the spirit of fallen foes."},
 heart:{name:"두툼한 털",nameEn:"Thick Fur",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"포근한 털이 몸을 지켜 줘요.",tipEn:"Soft fur keeps you safe."}};
 Object.assign(GUP,SK);
 const GUP_RARITY={gm_orb:["uncommon",9],gm_charm:["uncommon",9],gm_clone:["epic",8],gm_mirage:["legendary",4],ad:["uncommon",11],ap:["epic",5],ar:["common",14],heal:["common",10],speed:["common",8],magnet:["common",7],leech:["uncommon",5],heart:["uncommon",8]};
@@ -1517,7 +1520,7 @@ ar:{name:"빠른 날갯짓",nameEn:"Quick Wingbeats",desc:"공격 속도 +6%",de
 speed:{name:"하늘길",nameEn:"Sky Road",desc:"이동 속도 +5%",descEn:"Move speed +5%",icon:"speed",stats:UP_INFO.speed.stats,tip:"바람을 타고 미끄러져요.",tipEn:"Glide on the wind."},
 magnet:{name:"햇빛 끌림",nameEn:"Sunward Pull",desc:"불씨 조각 흡수 범위 +15%",descEn:"Shard pickup range +15%",icon:"magnet",stats:UP_INFO.magnet.stats,tip:"멀리 있는 조각도 끌어와요.",tipEn:"Draw in distant shards."},
 heal:{name:"아침 이슬",nameEn:"Morning Dew",desc:"체력 20 회복",descEn:"Restore 20 HP",icon:"heal",stats:UP_INFO.heal.stats,tip:"새벽의 이슬로 기운을 차려요.",tipEn:"Revive with the dew of dawn."},
-leech:{name:"햇살 흡수",nameEn:"Sun Drinker",desc:"적 처치 시 체력 +0.5 회복",descEn:"Heal 0.5 HP per enemy defeated",icon:"leech",stats:UP_INFO.leech.stats,tip:"쓰러진 적의 온기를 모아요.",tipEn:"Gather the warmth of fallen foes."},
+leech:{name:"햇살 흡수",nameEn:"Sun Drinker",desc:"적 처치 시 체력 +0.2 회복 (1초에 최대 체력의 1.5%까지)",descEn:"Heal 0.2 HP per enemy defeated (up to 1.5% max HP per second)",icon:"leech",stats:UP_INFO.leech.stats,tip:"쓰러진 적의 온기를 모아요.",tipEn:"Gather the warmth of fallen foes."},
 heart:{name:"검은 깃옷",nameEn:"Black Plumage",desc:"최대 체력 +20 및 회복",descEn:"Max HP +20 and heal",icon:"heart",stats:UP_INFO.heart.stats,tip:"해의 열기를 견디는 깃털이에요.",tipEn:"Feathers that withstand the sun's heat."}};
 Object.assign(SUP,SK);
 const SUP_RARITY={sj_flare:["uncommon",9],sj_ray:["epic",8],sj_corona:["uncommon",9],sj_rise:["legendary",4],ad:["uncommon",11],ap:["epic",5],ar:["common",14],heal:["common",10],speed:["common",8],magnet:["common",7],leech:["uncommon",5],heart:["uncommon",8]};
@@ -3105,6 +3108,7 @@ function updatePassives(dt){weaponEvo.tick(dt);baekhoTick(dt);cheongTick(dt);hwa
  const p=state.p;
  altarTick(dt);
  if(p.charId==="hyunmu")hyunmuTick(p,dt);
+ if(p.killHeal){const cap=p.maxHp*LEECH.cap;p.khBud=Math.min(cap,(p.khBud||0)+cap*dt)}
  if(p.vamp){const cap=p.maxHp*.06*(p.vamp/.04);p.vampBud=Math.min(cap,(p.vampBud||0)+cap*dt)}
  if(p.regen&&p.hp>0&&p.hp<p.maxHp)p.hp=Math.min(p.maxHp,p.hp+p.maxHp*p.regen*dt);
  state.chestT+=dt;if(state.mode!=="tower"&&state.chestT>=CHEST_RESPAWN){state.chestT=0;if(state.chests.length<CHEST_MAX)placeChest(600)}
@@ -3160,7 +3164,7 @@ function drawRelicBar(){
  ctx.restore()}
 function drawChestUI(){
  const n=state.toast;
- if(n){const w=300,x=Math.round((W-w)/2),y=52,a=Math.min(1,n.t*2,(3.4-n.t)*6);ctx.save();ctx.globalAlpha=a;
+ if(n){const w=300,x=W-w-12,y=settings.minimap?184:60,a=Math.min(1,n.t*2,(3.4-n.t)*6);ctx.save();ctx.globalAlpha=a;
   ctx.fillStyle="#050b09e6";ctx.fillRect(x,y,w,46);const R=RARITY[n.rar];ctx.strokeStyle=R.c;ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,w-2,44);ctx.textAlign="right";ctx.font="10px monospace";ctx.fillStyle=R.c;ctx.fillText(tf(R,"n")+" · "+n.w+"%",x+w-6,y+12);
   ctx.textAlign="center";ctx.font="22px sans-serif";ctx.fillStyle="#fff";ctx.fillText(n.icon,x+26,y+31);
   ctx.textAlign="center";ctx.font="bold 13px monospace";ctx.fillStyle=R.c;ctx.fillText(n.name,x+w/2+14,y+20);
@@ -6091,4 +6095,14 @@ body.touch #pauseTop::before,body.touch #pauseTop::after{position:absolute;top:5
 body.touch #pauseTop::before{content:"";left:calc(50% - 9px)}body.touch #pauseTop::after{left:calc(50% + 3px)}`;document.head.appendChild(css);
  const set=()=>{if(!document.body.classList.contains("touch"))return;const r=canvas.getBoundingClientRect(),f=(canvas.closest(".game-frame")||document.body).getBoundingClientRect(),kc=r.width/W;document.body.style.setProperty("--tt",Math.round(r.top-f.top+32*hudK()*kc)+"px")};
  set();addEventListener("resize",set);setInterval(set,1500)})();
+
+/* ================= 화면 겹침 정리 =================
+   · 튜토리얼 안내: 화면 위 → 아래쪽 가운데 (업적 · 유물 알림 · 보스 이름과 안 겹치게)
+   · 컴퓨터 FPS: 왼쪽 아래 기록 칸 위로 (유물 막대와 안 겹치게)
+   · 휴대폰 일시정지 · FPS: 오른쪽 아래 기록 칸 위로 (유물 막대 · NIGHT 이벤트와 안 겹치게) */
+(()=>{const css=document.createElement("style");css.textContent=`#tutBox{top:auto!important;bottom:15%!important}
+body.touch #tutBox{bottom:calc(64px + env(safe-area-inset-bottom,0px))!important;width:min(520px,58%)!important;font-size:12px!important;padding:6px 10px!important}
+body:not(.touch) #fpsChip{left:14px!important;top:auto!important;bottom:96px!important;font-size:12px!important}
+body.touch .corner{top:auto!important;left:auto!important;right:calc(8px + env(safe-area-inset-right,0px))!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+body.touch #fpsChip{top:auto!important;left:auto!important;right:calc(60px + env(safe-area-inset-right,0px))!important;bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}`;document.head.appendChild(css)})();
 })();
