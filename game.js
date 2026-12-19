@@ -4605,7 +4605,7 @@ const LIST=[
 const byId=id=>LIST.find(c=>c.id===id)||LIST[0];
 // 황룡: 사신 넷 Lv40 진화(누적) 후 코인 60개로 구매 · 이 규칙이 생기기 전(HW_FREE_BEFORE)에 이미 조건을 채운 사람은 그대로 보유
 const HW_FREE_BEFORE=Date.parse("2026-10-27T12:00:00Z");
-const owned=id=>sv.owned.includes(id)||(id==="hwangryong"&&(dbg.on||(rec.hwangOpen()&&rec.hwangAt()<HW_FREE_BEFORE)));
+const owned=id=>sv.owned.includes(id)||dbg.on||(id==="hwangryong"&&((rec.hwangOpen()&&rec.hwangAt()<HW_FREE_BEFORE)));
 const foxOpen=()=>(rec.bossN().mb_fox||0)>0||dbg.on;
 const lockOpen=c=>!c.lock||(c.lock==="hidden"?false:c.lock==="fox"?foxOpen():rec.hwangOpen());
 const VIS=()=>LIST.filter(c=>!c.hidden||owned(c.id));
@@ -4766,6 +4766,8 @@ b.addEventListener("mouseenter",()=>b.focus({preventScroll:true}));refresh();ret
 /* ===== 보스 테스트 모드: 주소 끝에 ?debug 를 붙이면 활성화 ===== */
 if(/[?&#]debug/.test(location.search+location.hash)){
 dbg.on=true;
+// 테스트 모드에서는 기록 · 코인 · 업적 · 해금이 저장되지 않아요 (설정만 저장). 진짜 세이브와 클라우드가 안전해요
+try{const _si=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==="ps_settings_v1")return _si.call(this,k,v)}}catch(_){}
 const live=()=>state&&state.p&&!state.dead&&!state.won&&!state.choosing&&!document.body.classList.contains("on-title");
 const flash=t=>{if(state)state.banner={text:t,t:1.6}};
 function dbgBoss(n){if(!live())return;
@@ -4778,9 +4780,9 @@ function dbgKill(){if(!live())return;for(const e of state.enemies)if(e.boss)e.hp
 function dbgLevel(){if(!live())return;xp(state.next-state.xp)}
 function dbgLevelTo(L){if(!live())return;if(state.level>=L){flash(`이미 Lv ${state.level}`);return}let n=8;for(let i=1;i<L;i++)n=nextNeed(n);state.level=L;state.next=n;state.xp=0;ignisEvoCheck();if(!state.banner||!/진화|Evolved/.test(state.banner.text))flash(`Lv ${L}`);hud()}
 const box=document.createElement("div");
-box.style.cssText="position:absolute;right:8px;bottom:8px;z-index:60;display:flex;flex-wrap:wrap;gap:4px;max-width:330px;justify-content:flex-end;padding:6px;border-radius:8px;background:rgba(5,11,9,.78);font:12px monospace;color:#f2e8cf";
+box.style.cssText="position:absolute;right:8px;bottom:8px;z-index:60;display:flex;flex-wrap:wrap;gap:4px;max-width:420px;justify-content:flex-end;padding:6px;border-radius:8px;background:rgba(5,11,9,.78);font:12px monospace;color:#f2e8cf";
 const mk=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="font:12px monospace;padding:4px 7px;border:1px solid #6b5a1e;border-radius:6px;background:#1d2b22;color:#ffe58a;cursor:pointer";b.addEventListener("click",e=>{e.currentTarget.blur();fn(b)});box.appendChild(b);return b};
-const tag=document.createElement("div");tag.textContent="TEST MODE · 키 1~5 보스 / 6 무적 / 7 잡몹 / 8 강화 / 9 처치 / 0 레벨업";tag.style.cssText="width:100%;text-align:right;color:#ff9aa8";box.appendChild(tag);
+const tag=document.createElement("div");tag.textContent="TEST MODE · 키 1~5 보스 / 6 무적 / 7 잡몹 / 8 강화 / 9 처치 / 0 레벨업 · 모든 캐릭터 체험 가능 · 기록은 저장 안 됨";tag.style.cssText="width:100%;text-align:right;color:#ff9aa8";box.appendChild(tag);
 const names=["N10 재의 왕","N20 박쥐 군주","N30 바위 수호자","N40 올빼미","N50 최종보스"];
 names.forEach((n,i)=>mk(n,()=>dbgBoss(i+1)));mk("N45 혼등의 마녀",()=>{if(!live())return;state.enemies=state.enemies.filter(e=>!e.boss&&e.type!=="lantern");state.eb=[];state.dark=0;state.win=null;state.winDone=false;state.night=WITCH_NIGHT;state.nightT=NIGHT_LEN;state.bossNight=true;state.bossSpawned=false;state.paused=false;ui.pause.classList.add("hidden");spawnBoss("witch");state.bossSpawned=true});
 const god=()=>{dbg.god=!dbg.god;gb.textContent="무적 "+(dbg.god?"ON":"OFF");flash("무적 "+(dbg.god?"ON":"OFF"))};
@@ -4789,6 +4791,23 @@ const gb=mk("무적 OFF",god),mb=mk("잡몹 ON",mob);
 mk("강화 +",dbgPower);mk("보스 처치",dbgKill);mk("레벨 +1",dbgLevel);mk("Lv 20",()=>dbgLevelTo(20));mk("Lv 40",()=>dbgLevelTo(40));
 const dbgFloor=f=>{if(!live()||state.mode!=="tower"){flash("마법의 탑에서만 쓸 수 있어요");return}state.enemies=state.enemies.filter(e=>!e.boss);state.eb=[];state.dark=0;state.portal=null;state.floor=f;state.floorKills=0;state.floorTarget=floorTarget(f);state.wardenSpawned=false;state.paused=false;ui.pause.classList.add("hidden");flash(f+"F")};
 mk("탑 5F 수문장",()=>dbgFloor(5));mk("탑 100F 용",()=>dbgFloor(100));
+// ---- 추가한 기능 테스트 ----
+const dbgMapBoss=()=>{if(!live())return;if(state.mode==="tower"||state.rush){flash("스토리 · 무한에서만 써요");return}state.enemies=state.enemies.filter(e=>!e.boss&&e.type!=="lantern");state.eb=[];state.mbz=[];state.night=25;state.nightT=NIGHT_LEN;state.paused=false;ui.pause.classList.add("hidden");spawnMapBoss();state.bossSpawned=true};
+const EVK=["blood","thief","meteor","elite"];let evI=0;
+const dbgEvent=()=>{if(!live())return;if(state.mode==="tower"||state.rush){flash("스토리 · 무한에서만 써요");return}const k=EVK[evI++%EVK.length];try{if(state.ev)evEnd();evStart(k)}catch(e){flash("이벤트 오류: "+e.message)}};
+const dbgMapMob=()=>{if(!live())return;const th=themeOf(),type=Object.keys(MAPMOB).find(k=>MAPMOB[k].map===th);if(!type||state.mode==="tower"){flash("이 맵에는 맵 전용 몹이 없어요");return}const p=state.p;for(let i=0;i<5;i++){const a=i*1.2566;spawnMapMob(type,clamp(p.x+Math.cos(a)*220,30,WW-30),clamp(p.y+Math.sin(a)*160,50,WH-30))}flash("맵 몹: "+type)};
+const dbgRelic=()=>{if(!live())return;grantRelic(state.p.x,state.p.y)};
+const dbgSeal=()=>{if(!live())return;const r=relics.find(x=>x.id==="seal");r.apply(state.p);state.items.seal=(state.items.seal||0)+1;state.toast={name:tf(r,"name"),desc:tf(r,"desc"),icon:r.icon,rar:r.rar,w:r.w,t:3.4};hud()};
+const dbgSpecial=()=>{if(!live())return;const p=state.p,c=p.charId,st=Math.min(2,p.evo||0);
+ if(c==="gumiho"){p.gmTails=9;p.gmAwake=0;flash("구미호: 꼬리 9개 → 각성")}
+ else if(c==="samjok"){p.sjK=999;p.sjEcl=0;flash("삼족오: 일식")}
+ else if(c==="imugi"){p.imAsc=0;p.wish=IMUGI.wish.need[st];flash("이무기: 승천")}
+ else if(c==="qilin"){p.karma=p.maxHp*QILIN.karma.cap;flash("기린: 천명 가득")}
+ else if(c==="hwangryong"){p.gscale=1;flash("황룡: 비늘 보호")}
+ else flash("이 캐릭터는 따로 발동할 특수 능력이 없어요");if(p.noPassive)flash("하드에서는 패시브가 꺼져 있어요")};
+const dbgSkills=()=>{if(!live())return;const p=state.p;for(let k=0;k<5;k++)dbgPower();flash("고유 스킬 최대 · 한계 돌파 카드 열림")};
+const dbgEndingNow=()=>{if(!live())return;if(state.mode==="tower"||state.rush||state.endless){flash("스토리에서만 써요");return}state.win={t:.2}};
+mk("N25 맵 보스",dbgMapBoss);mk("밤 이벤트",dbgEvent);mk("맵 몹",dbgMapMob);mk("유물 +",dbgRelic);mk("봉인 부적",dbgSeal);mk("특수 발동",dbgSpecial);mk("스킬 최대",dbgSkills);mk("바로 클리어",dbgEndingNow);
 (canvas.closest(".game-frame")||document.body).appendChild(box);
 window.addEventListener("keydown",e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
  if(k>="1"&&k<="5")dbgBoss(+k);else if(k==="6")god();else if(k==="7")mob();else if(k==="8")dbgPower();else if(k==="9")dbgKill();else if(k==="0")dbgLevel()});
