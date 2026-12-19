@@ -5538,7 +5538,19 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
   try{if(typeof cloud!=="undefined"&&cloud.user){wipe.querySelector("small").textContent=tx("클라우드 세이브도 비우는 중…","Clearing cloud save too…");await cloud.upload(true)}}catch(_){}
   Storage.prototype.setItem=function(){};window.__saveLock=true;location.reload()});
  const byId=id=>$(id),byKey=k=>panel.querySelector('.toggle[data-key="'+k+'"]');
- const PLAN={gen:[byId("langButton"),byId("soundButton"),byKey("autoPause"),rows.vibrate,byId("tutRow")],
+ // ✉ 문의 · 피드백 (주소는 스팸 수집기에 안 걸리게 조각내서 만들어요)
+ const MAIL=["ashenwyrd","dev"].join(".")+"\u0040"+["gmail","com"].join(".");
+ const fb=document.createElement("div");fb.className="setting-row st-mail";fb.id="feedbackRow";fb.innerHTML='<span class="row-text"><strong></strong><small></small></span><span class="row-right st-mail-btns"><button type="button" data-m="send"></button><button type="button" data-m="copy"></button></span>';
+ const mc=document.createElement("style");mc.textContent=".st-mail{cursor:default}.st-mail-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.st-mail-btns button{font:inherit;font-size:.85em;padding:6px 10px;cursor:pointer;border:2px solid #ffb04a;background:rgba(255,176,74,.12);color:#ffd9a0}.st-mail-btns button[data-m=send]{background:#ffb04a;color:#2a0e08;font-weight:bold}";document.head.appendChild(mc);
+ const devInfo=()=>{const ua=navigator.userAgent,dev=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)?"iPhone/iPad":/android/i.test(ua)?"Android":/windows/i.test(ua)?"Windows PC":/mac/i.test(ua)?"Mac":"PC";
+  const br=/KAKAOTALK/i.test(ua)?"KakaoTalk":/Edg\//.test(ua)?"Edge":/SamsungBrowser/.test(ua)?"Samsung Internet":/CriOS|Chrome\//.test(ua)?"Chrome":/Safari/.test(ua)?"Safari":/Firefox/.test(ua)?"Firefox":"?";
+  let ch="?";try{ch=chars.sel()}catch(_){}
+  return ["── "+tx("자동 정보 (지우지 말아 주세요)","Auto info (please keep)")+" ──",tx("버전","Version")+": V0.37 · "+new Date().toISOString().slice(0,10),tx("기기","Device")+": "+dev+" · "+br+(matchMedia("(display-mode: standalone)").matches?" · App":""),tx("화면","Screen")+": "+innerWidth+"×"+innerHeight+" @"+(devicePixelRatio||1),tx("언어","Lang")+": "+(isEN()?"EN":"KO")+" · "+tx("캐릭터","Char")+": "+ch].join("\n")};
+ fb.querySelector('[data-m="send"]').addEventListener("click",()=>{const sub=tx("[애션워드] 문의 · 피드백","[ASHENWYRD] Feedback"),body=tx("어떤 점을 알려 주고 싶으신가요? (버그라면 언제 · 어떻게 생겼는지 적어 주면 큰 도움이 돼요)","What would you like to tell us? (For bugs, please describe when and how it happened)")+"\n\n\n\n"+devInfo();
+  location.href="mailto:"+MAIL+"?subject="+encodeURIComponent(sub)+"&body="+encodeURIComponent(body)});
+ fb.querySelector('[data-m="copy"]').addEventListener("click",async e=>{const b=e.currentTarget;let ok=false;try{await navigator.clipboard.writeText(MAIL);ok=true}catch(_){try{const t=document.createElement("textarea");t.value=MAIL;document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove()}catch(_){}}
+  b.textContent=ok?tx("✔ 복사됨","✔ Copied"):MAIL;setTimeout(()=>relang(),1800)});
+ const PLAN={gen:[byId("langButton"),byId("soundButton"),byKey("autoPause"),rows.vibrate,byId("tutRow"),fb],
   disp:[byId("fsButton"),byKey("pixelFont"),byKey("dmgNums"),byKey("fireflies"),byKey("vignette"),rows.shake,rows.calmFlash,rows.minimap,rows.fps],
   ctrl:[byId("skipKeyButton"),byId("titleKeyButton"),pad],
   data:[byId("installRow"),byId("backupRow"),wipe]};
@@ -5548,6 +5560,7 @@ const runHist=(()=>{const KEY="ps_hist_v1",MAX=20;let L=[];try{L=JSON.parse(loca
  tabs.addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(b)show(b.dataset.st)});
  function relang(){for(const b of tabs.children)b.textContent=tx(T[b.dataset.st][0],T[b.dataset.st][1]);
   for(const k in NEW){const r=rows[k];r.querySelector("strong").textContent=tx(NEW[k][0],NEW[k][1]);r.querySelector("small").textContent=tx(NEW[k][2],NEW[k][3])}
+  fb.querySelector("strong").textContent=tx("✉ 문의 · 피드백","✉ Contact · Feedback");fb.querySelector("small").textContent=tx("버그 · 건의 · 의견을 메일로 보내 주세요. 기기 정보가 자동으로 붙어요","Send bugs, ideas or thoughts by email. Device info is attached automatically");fb.querySelector('[data-m="send"]').textContent=tx("메일 보내기","Send email");fb.querySelector('[data-m="copy"]').textContent=tx("주소 복사","Copy address");
   wipe.querySelector("strong").textContent=tx("모든 데이터 지우기","Erase all data");wipe.querySelector("small").textContent=tx("진행을 모두 지우고 처음부터 시작해요 (로그인 중이면 클라우드 세이브도 비워요)","Erase all progress and start fresh (also clears your cloud save if signed in)");
   pad.innerHTML=tx("<b>🎮 게임패드</b> (Xbox · PlayStation · 스위치 프로)<br>왼쪽 스틱 / 십자키 이동 · <kbd>A</kbd> 선택 · <kbd>B</kbd> 뒤로 · <kbd>Y</kbd> 강화 다시 뽑기 · <kbd>START</kbd> 일시정지<br><b>⌨ 키보드</b> WASD / 방향키 이동 · <kbd>P</kbd> 일시정지 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 강화 선택 · <kbd>R</kbd> 다시 뽑기 · <kbd>F</kbd> 전체화면 · <kbd>M</kbd> 맵 바꾸기 (타이틀)","<b>🎮 Gamepad</b> (Xbox · PlayStation · Switch Pro)<br>Left stick / D-pad move · <kbd>A</kbd> select · <kbd>B</kbd> back · <kbd>Y</kbd> reroll · <kbd>START</kbd> pause<br><b>⌨ Keyboard</b> WASD / arrows move · <kbd>P</kbd> pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> pick upgrade · <kbd>R</kbd> reroll · <kbd>F</kbd> fullscreen · <kbd>M</kbd> change map (title)");
   syncSettings()}
